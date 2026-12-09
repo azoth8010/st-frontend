@@ -160,6 +160,15 @@ const 样式 = `
 .dmk-who .nm{font-size:17px;color:var(--text-primary);display:flex;gap:var(--s-2);align-items:baseline}
 .dmk-who .nm small{font-size:15px;color:var(--action)}
 .dmk-who .rel{font-size:15px;color:var(--text-secondary);margin-top:var(--s-1);word-break:break-word}
+/* ===== 异常 chips ===== */
+.dmk-chips{display:flex;flex-wrap:wrap;gap:var(--s-1);margin:var(--s-1) 0 var(--s-2)}
+.dmk-chip{display:flex;align-items:baseline;gap:6px;padding:3px 8px;border-radius:var(--r-sm);
+  border:1px solid var(--border);border-left:3px solid var(--border);background:var(--surface-raised);
+  font-size:14px;color:var(--text-primary)}
+.dmk-chip .cp,.dmk-chip .cr{font-size:12.5px;color:var(--text-secondary)}
+.dmk-chip[data-lv="2"]{border-left-color:#c08a3e}
+.dmk-chip[data-lv="3"]{border-left-color:#a33a2a}
+.dmk-chip[data-lv="0"]{border-left-color:#7b6ca8}
 
 /* ===== 地图 ===== */
 .dmk-mapwrap{position:relative;width:100%;background:#241d15;
@@ -582,9 +591,25 @@ export function 挂载() {
     b.appendChild(g);
     body.appendChild(b);
 
-    const c = 节('状态');
-    c.appendChild(行('伤势', (p.状态.伤势 || []).filter(Boolean).join('；') || '无'));
-    c.appendChild(行('体虚', p.状态.体虚 ? '是' : '否'));
+    const c = 节('异常');
+    const 异 = p.状态.异常 || {};
+    const 名 = Object.keys(异);
+    if (p.状态.体虚) 名.unshift('体虚');
+    if (!名.length) {
+      c.appendChild(元素('div', 'dmk-empty', '没有异常'));
+    } else {
+      const 排 = 元素('div', 'dmk-chips');
+      名.forEach(function (k) {
+        const v = 异[k] || {};
+        const chip = 元素('div', 'dmk-chip');
+        chip.setAttribute('data-lv', k === '体虚' ? '0' : String(v.级 || 1));
+        chip.appendChild(元素('span', 'cn', k + (v.级 > 1 && k !== '体虚' ? ' · ' + v.级 + ' 级' : '')));
+        if (v.部位) chip.appendChild(元素('span', 'cp', v.部位));
+        if (v.剩余) chip.appendChild(元素('span', 'cr', v.剩余));
+        排.appendChild(chip);
+      });
+      c.appendChild(排);
+    }
     c.appendChild(行('金钱', p.金钱 + ' G'));
     c.appendChild(行('欲念', p.欲念));
     body.appendChild(c);
