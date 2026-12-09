@@ -721,6 +721,7 @@ export function 挂载() {
         info.appendChild(nm);
         if (it.身份) info.appendChild(元素('div', 'rel', it.身份));
         if (it.关系) info.appendChild(元素('div', 'rel', it.关系));
+        if (it.欲念) info.appendChild(元素('div', 'rel', '欲念：' + it.欲念));
         w.appendChild(info);
         sec.appendChild(w);
       });
