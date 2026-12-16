@@ -24,7 +24,7 @@ const 位置键 = 'dmk:shell:pos';
 const 页面键 = 'dmk:shell:page';
 
 const 页面表 = [
-  { 键: '角色', 子: ['状态', '装备技能', '背包', '委托'] },
+  { 键: '玩家', 子: ['状态', '装备技能', '背包', '委托'] },
   { 键: '世界', 子: ['地图', '编年'] },
   { 键: '里程碑', 子: null },
   { 键: '传闻', 子: null },
@@ -268,7 +268,10 @@ function 存位置(p) {
 }
 
 function 读记忆页() {
-  try { return 宿主().localStorage.getItem(页面键) || ''; } catch (e) { return ''; }
+  try {
+    const v = 宿主().localStorage.getItem(页面键) || '';
+    return v === '角色' ? '玩家' : v;
+  } catch (e) { return ''; }
 }
 
 function 存记忆页(键) {
@@ -409,7 +412,7 @@ export function 挂载() {
   doc.body.appendChild(root);
 
   const 状态 = {
-    开: false, 页: 读记忆页() || '角色', 子: {}, 滚: 0, 骰子: 骰子已开(),
+    开: false, 页: 读记忆页() || '玩家', 子: {}, 滚: 0, 骰子: 骰子已开(),
     地图视图: '世界', 灶台主材: '', 灶台辅材: '', 灶台做法: '',
   };
   页面表.forEach(function (p) { if (p.子) 状态.子[p.键] = p.子[0]; });
@@ -548,7 +551,7 @@ export function 挂载() {
   }
 
   function 页(键, 子, s) {
-    if (键 === '角色') return 子 === '装备技能' ? 页装备技能(s) : 子 === '背包' ? 页背包(s) : 子 === '委托' ? 页委托(s) : 页角色状态(s);
+    if (键 === '玩家') return 子 === '装备技能' ? 页装备技能(s) : 子 === '背包' ? 页背包(s) : 子 === '委托' ? 页委托(s) : 页角色状态(s);
     if (键 === '世界') return 子 === '编年' ? 页编年(s) : 页地图(s);
     if (键 === '里程碑') return 页里程碑(s);
     if (键 === '传闻') return 页传闻(s);
@@ -731,7 +734,7 @@ export function 挂载() {
     }
 
     const 名 = Object.keys(s.人物);
-    const sec = 节('人物 · ' + 名.length + ' 人');
+    const sec = 节('已结识 · ' + 名.length + ' 人');
     if (!名.length) {
       sec.appendChild(元素('div', 'dmk-empty', '还没认识谁'));
     } else {
