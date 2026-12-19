@@ -1,7 +1,7 @@
 // 抽屉外壳冒烟测试：离线 DOM 桩 + 真实模块加载
 // 用法：node test/smoke-shell.mjs
 //
-// 做法：把 cards/manfan 下三个源文件复制成 .mjs（并把相对 import 改成 .mjs），
+// 做法：把 cards/manfan 下相关源文件复制成 .mjs（并把相对 import 改成 .mjs），
 // 再注入最小 DOM 桩后 import。除扩展名与 import 后缀外，测的就是发布版原文。
 
 import fs from 'node:fs';
@@ -24,6 +24,7 @@ function 复制(源相对, 目标相对) {
 }
 复制('adapter.js', 'adapter.mjs');
 复制('map-config.js', 'map-config.mjs');
+复制('dice.js', 'dice.mjs');
 复制(path.join('apps', '_shared', 'tokens.js'), path.join('apps', '_shared', 'tokens.mjs'));
 复制(path.join('apps', '_shared', 'interaction.js'), path.join('apps', '_shared', 'interaction.mjs'));
 复制(path.join('apps', 'shell', 'index.js'), path.join('apps', 'shell', 'index.mjs'));
@@ -81,6 +82,7 @@ body.appendChild(输入框);
 const doc = {
   readyState: 'complete', head, body,
   createElement: makeEl,
+  createTextNode(t) { return { nodeType: 3, _text: String(t), textContent: String(t), children: [], parentNode: null }; },
   getElementById(id) { return 遍历(body, (n) => n.id === id, [])[0] || null; },
   addEventListener(t, fn) { (doc._h = doc._h || {}), (doc._h[t] = doc._h[t] || []).push(fn); },
   removeEventListener() {},
@@ -109,7 +111,7 @@ const stat = {
     技能: [{ uid: 'sk_1', name: '拆陷阱', value: 15, source: '陷阱师·主职' }],
     装备: { 武器: '短剑', 防具: '皮甲', 饰品: null },
     背包: { 短剑: { type: '装备', qty: 1, 品质: '普通' }, 走路菇: { type: '食材', qty: 2 } },
-    状态: { 体虚: false, 伤势: ['左臂灼伤'] },
+    状态: { 体虚: false, 异常: { 灼伤: { 级: 2, 部位: '左臂', 剩余: '1 天' } } },
     金钱: 50, 欲念: '想知道迷宫最深处有什么',
   },
   人物: { 森西: { 身份: '战士·厨师', 好感: 35, 关系: '同队', 欲念: '想再煮一锅不后悔的汤', 同行: true } },
@@ -188,11 +190,11 @@ api.开();
 ok('打开后带 dmk-on', drawer.classList.contains('dmk-on'));
 
 const tabs = 遍历(root, (n) => n.className === 'dmk-tab', []);
-ok('一级页 4 个', tabs.length === 4, tabs.map((t) => t.textContent));
-ok('默认停在角色页', tabs[0].getAttribute('aria-selected') === 'true');
+ok('一级页 6 个', tabs.length === 6 && JSON.stringify(tabs.map((t) => t.textContent)) === JSON.stringify(['玩家', '世界', '里程碑', '传闻', '关系', '料理']), tabs.map((t) => t.textContent));
+ok('默认停在玩家页', tabs[0].getAttribute('aria-selected') === 'true');
 
 const subs = 遍历(root, (n) => n.className === 'dmk-sub', []).map((n) => n.textContent);
-ok('角色页有 4 个二级', ['状态', '装备技能', '背包', '委托'].every((x) => subs.includes(x)), subs);
+ok('玩家页有 4 个二级', ['状态', '装备技能', '背包', '委托'].every((x) => subs.includes(x)), subs);
 
 const bodyEl = 遍历(root, (n) => n.className === 'dmk-body', [])[0];
 ok('正文有内容', bodyEl.children.length > 0, bodyEl.children.length);
@@ -200,7 +202,7 @@ const 文 = 全文(bodyEl);
 ok('显示种族', 文.includes('半身人'));
 ok('显示六维数值', 文.includes('55'));
 ok('显示金钱', 文.includes('50 G'));
-ok('显示伤势', 文.includes('左臂灼伤'));
+ok('显示异常', 文.includes('灼伤') && 文.includes('2 级') && 文.includes('左臂') && 文.includes('1 天'), 文);
 ok('显示 GM 锐评', 文.includes('一锅汤'));
 
 /* 切到 世界 → 地图 */
@@ -208,7 +210,7 @@ tabs[1].click();
 const 图 = 遍历(root, (n) => n.tagName === 'IMG', []);
 ok('地图页有 img', 图.length === 1, 图.length);
 ok('img 指向 CDN 的 world.webp', String(图[0].src).includes('world.webp'), 图[0].src);
-ok('img 走 testingcf 镜像', String(图[0].src).includes('testingcf'), 图[0].src);
+ok('img 走自建图床', String(图[0].src).includes('cloudflare-imgbed'), 图[0].src);
 const 高亮 = 遍历(root, (n) => String(n.className).includes('dmk-here'), []);
 // 玩家在迷宫第二层，但大区域仍是「岛」——世界图回答「在哪个大陆」，迷宫图回答「在第几层」
 ok('世界图高亮当前大区域（岛）', 高亮.length === 1 && 高亮[0].title === '岛', 高亮.map((n) => n.title));
@@ -233,13 +235,22 @@ const 文2 = 全文(bodyEl);
 ok('编年显示成长度', 文2.includes('1 / 5'));
 ok('编年只列已发生的节点', 文2.includes('E05') && !文2.includes('E02'));
 ok('编年显示账本', 文2.includes('希斯路提前出手'));
-ok('编年显示传闻', 文2.includes('讨伐队'));
-ok('里程碑已达成显示', 文2.includes('M02'));
+
+/* 里程碑 */
+tabs[2].click();
+const 文碑 = 全文(bodyEl);
+ok('里程碑已达成显示', 文碑.includes('M02') && 文碑.includes('已达成'), 文碑);
+
+/* 传闻 */
+tabs[3].click();
+const 文闻 = 全文(bodyEl);
+ok('传闻页显示传闻', 文闻.includes('讨伐队'), 文闻);
 
 /* 关系 */
-tabs[2].click();
+tabs[4].click();
 const 文3 = 全文(bodyEl);
 ok('关系页有在场', 文3.includes('此刻在场') && 文3.includes('森西'));
+ok('关系页显示已结识', 文3.includes('已结识'));
 ok('关系页有人物好感', 文3.includes('+35'));
 
 /* 地图点击 → 详情 → 填进输入框 */
@@ -252,14 +263,14 @@ const 节点 = 遍历(root, (n) => String(n.className).includes('dmk-node'), [])
 ok('世界图 8 个节点都是可点按钮', 节点.length === 8 && 节点.every((n) => n.tagName === 'BUTTON'), 节点.length);
 节点[0].click();
 const 文详情 = 全文(bodyEl);
-ok('点节点后出现详情板', 文详情.includes('前往此处') && 文详情.includes('寒带苔原'), 文详情.slice(0, 90));
+ok('点节点后出现详情板', 文详情.includes('前往此处') && 文详情.includes('冰天雪地'), 文详情.slice(0, 90));
 const 去按钮 = 遍历(root, (n) => n.tagName === 'BUTTON' && /前往此处/.test(n.textContent), [])[0];
 ok('详情板有前往按钮', !!去按钮);
 去按钮.click();
 ok('前往写进玩家输入框', 输入框.value.includes('前往'), 输入框.value);
 
 /* 料理灶台：读背包 → 预览 → 填进输入框 */
-tabs[3].click();
+tabs[5].click();
 const 文4 = 全文(bodyEl);
 ok('灶台列出背包食材', 文4.includes('走路菇'));
 ok('预览含消耗清单', /走路菇×1/.test(文4), 文4.slice(0, 120));
@@ -267,7 +278,7 @@ ok('预览标明只发送不改变量', 文4.includes('不改任何变量'));
 const 发送 = 遍历(root, (n) => n.tagName === 'BUTTON' && /填进输入框/.test(n.textContent), [])[0];
 ok('灶台有发送按钮', !!发送);
 发送.click();
-ok('做菜输入写进输入框', 输入框.value.includes('我用') && 输入框.value.includes('主材是走路菇'), 输入框.value);
+ok('做菜输入写进输入框', 输入框.value.includes('〔料理｜') && 输入框.value.includes('主材 走路菇') && 输入框.value.includes('消耗 走路菇×1'), 输入框.value);
 ok('输入框保留之前的文本', 输入框.value.includes('前往'), 输入框.value);
 
 /* 食材页空状态与图鉴 */
