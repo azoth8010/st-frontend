@@ -27,6 +27,7 @@ export const 样式Token = `/* =================================================
   --mp:#4a6b9a;
 
   /* ---- primitive · 字阶（§4.1.1d）---- */
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",Georgia,serif;
   --t-12:12px; --t-14:14px; --t-16:16px; --t-18:18px; --t-20:20px;
   --t-24:24px; --t-30:30px; --t-36:36px; --t-48:48px; --t-60:60px; --t-72:72px;
   --w-regular:400; --w-medium:500; --w-semibold:600; --w-bold:700;

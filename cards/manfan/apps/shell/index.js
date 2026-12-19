@@ -51,7 +51,7 @@ const 样式 = `
 .dmk-scrim.dmk-on{opacity:1;visibility:visible;pointer-events:auto}
 
 .dmk-drawer{position:fixed;top:50%;left:50%;
-  width:min(920px,calc(100vw - 40px));height:min(760px,calc(100dvh - 112px));
+  width:min(920px,calc(100vw - 40px));height:min(760px,calc(100vh - 112px));height:min(760px,calc(100dvh - 112px));
   background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-lg);
   display:flex;flex-direction:column;overflow:hidden;
   opacity:0;visibility:hidden;pointer-events:none;
@@ -61,7 +61,12 @@ const 样式 = `
 .dmk-drawer.dmk-on{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
 @media (prefers-reduced-motion:reduce){.dmk-drawer,.dmk-scrim{transition:none}}
 @media (max-width:560px){
-  .dmk-drawer{width:100vw;height:calc(100dvh - 24px);border-radius:var(--r-md)}
+  .dmk-drawer{width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));
+    height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+    height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+    border-radius:var(--r-md);border-left:0;border-right:0}
+  .dmk-hd{padding-top:max(var(--s-3),env(safe-area-inset-top,0px))}
+  .dmk-ft{padding-bottom:max(var(--s-2),env(safe-area-inset-bottom,0px))}
 }
 
 /* 纸纹：只做一层，不叠分离机制 */
@@ -80,9 +85,10 @@ const 样式 = `
 .dmk-epigraph{margin:var(--s-2) 0 0;padding:0 0 var(--s-2);font:13.5px/1.7 var(--serif);
   color:var(--text-tertiary);border-bottom:1px solid var(--border)}
 .dmk-epigraph:empty{display:none}
-.dmk-gear,.dmk-close{width:32px;height:32px;flex:0 0 auto;border:1px solid var(--border-strong);
+.dmk-gear,.dmk-close{width:40px;height:40px;flex:0 0 auto;border:1px solid var(--border-strong);
   border-radius:var(--r-md);background:transparent;color:var(--text-secondary);
-  font-size:16.5px;cursor:pointer;line-height:1}
+  font-size:18px;cursor:pointer;line-height:1;display:inline-flex;align-items:center;justify-content:center;
+  -webkit-tap-highlight-color:transparent}
 .dmk-gear:hover,.dmk-close:hover{border-color:var(--danger);color:var(--danger)}
 .dmk-meters{display:flex;gap:var(--s-3);margin-top:var(--s-3);flex-wrap:wrap}
 .dmk-meter{flex:1 1 120px;min-width:110px}
@@ -95,17 +101,22 @@ const 样式 = `
 
 /* ===== 页签 ===== */
 .dmk-tabs{display:flex;border-bottom:1px solid var(--border-strong);
-  background:var(--surface-raised);flex:0 0 auto}
-.dmk-tab{flex:1;padding:var(--s-3) var(--s-1);border:0;background:transparent;cursor:pointer;
-  font-size:15.5px;color:var(--text-secondary);position:relative}
+  background:var(--surface-raised);flex:0 0 auto;
+  overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.dmk-tabs::-webkit-scrollbar{display:none}
+.dmk-tab{flex:1 0 auto;min-height:44px;padding:var(--s-2) var(--s-3);border:0;background:transparent;cursor:pointer;
+  font-size:15px;color:var(--text-secondary);position:relative;white-space:nowrap;
+  -webkit-tap-highlight-color:transparent}
 .dmk-tab[aria-selected="true"]{color:var(--text-primary);font-weight:600}
 .dmk-tab[aria-selected="true"]::after{content:"";position:absolute;left:22%;right:22%;bottom:-1px;
   height:2px;background:var(--action)}
 .dmk-subs{display:flex;gap:var(--s-2);padding:var(--s-2) var(--s-6);overflow-x:auto;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
   border-bottom:1px solid var(--border);flex:0 0 auto}
-.dmk-sub{flex:0 0 auto;padding:var(--s-1) var(--s-3);border:1px solid var(--border-strong);
+.dmk-subs::-webkit-scrollbar{display:none}
+.dmk-sub{flex:0 0 auto;min-height:36px;padding:var(--s-1) var(--s-3);border:1px solid var(--border-strong);
   border-radius:var(--r-sm);background:transparent;color:var(--text-secondary);
-  font-size:13.5px;cursor:pointer}
+  font-size:14px;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
 .dmk-sub[aria-selected="true"]{background:var(--action);border-color:var(--action);color:var(--text-on-action)}
 .dmk-body{flex:1;overflow-y:auto;padding:var(--s-4) var(--s-6) var(--s-6);
   scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
@@ -192,15 +203,16 @@ const 样式 = `
 .dmk-detail{margin-top:var(--s-3);padding:var(--s-3);border:1px solid var(--border-strong);
   background:var(--surface-raised);border-radius:var(--r-sm);font-size:15.5px;line-height:1.8}
 .dmk-detail h3{margin:0 0 var(--s-1);font:600 16px var(--serif);color:var(--text-primary)}
-.dmk-btn{padding:var(--s-2) var(--s-3);border:1px solid var(--action);border-radius:var(--r-sm);
-  background:transparent;color:var(--action);font-size:13.5px;cursor:pointer}
+.dmk-btn{min-height:40px;padding:var(--s-2) var(--s-3);border:1px solid var(--action);border-radius:var(--r-sm);
+  background:transparent;color:var(--action);font-size:14px;cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
 .dmk-btn:hover{background:var(--action);color:var(--text-on-action)}
 .dmk-btn.dmk-primary{background:var(--action);color:var(--text-on-action)}
 
 /* ===== 灶台 ===== */
 .dmk-cook{display:grid;gap:var(--s-3)}
 .dmk-field label{display:block;font-size:13.5px;color:var(--text-secondary);margin-bottom:var(--s-1)}
-.dmk-field select,.dmk-field input{width:100%;padding:var(--s-2);font-size:15.5px;
+.dmk-field select,.dmk-field input{width:100%;min-height:42px;padding:var(--s-2);font-size:16px;
   border:1px solid var(--border-strong);border-radius:var(--r-sm);
   background:var(--surface-raised);color:var(--text-primary)}
 .dmk-cook-preview{padding:var(--s-3);background:var(--surface-raised);
@@ -213,19 +225,22 @@ const 样式 = `
   display:none;flex-direction:column}
 .dmk-set.dmk-on{display:flex}
 .dmk-set .dmk-hd{display:flex;align-items:center;gap:var(--s-2)}
-.dmk-switch{width:44px;height:24px;border-radius:12px;border:1px solid var(--border-strong);
-  background:var(--paper-deep);position:relative;cursor:pointer;flex:0 0 auto;padding:0}
-.dmk-switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;
+.dmk-switch{width:52px;height:30px;border-radius:15px;border:1px solid var(--border-strong);
+  background:var(--paper-deep);position:relative;cursor:pointer;flex:0 0 auto;padding:0;
+  -webkit-tap-highlight-color:transparent}
+.dmk-switch::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;
   border-radius:50%;background:var(--surface-raised);transition:left 120ms ease}
-.dmk-switch.dmk-on{background:var(--success)} .dmk-switch.dmk-on::after{left:22px}
+.dmk-switch.dmk-on{background:var(--success)} .dmk-switch.dmk-on::after{left:24px}
 .dmk-ft{padding:var(--s-2) var(--s-6);border-top:1px solid var(--border);
   display:flex;justify-content:space-between;font-size:13.5px;color:var(--text-tertiary);
   background:var(--surface-raised);flex:0 0 auto}
 
 @media(max-width:640px){
   .dmk-hd{padding:var(--s-3) var(--s-4) var(--s-2)}
-  .dmk-hd-title h1{font-size:19.5px}
+  .dmk-hd-title h1{font-size:19px}
+  .dmk-gear,.dmk-close{width:44px;height:44px}
   .dmk-subs,.dmk-body{padding-left:var(--s-4);padding-right:var(--s-4)}
+  .dmk-sub{min-height:40px;padding:var(--s-2) var(--s-3)}
   .dmk-ft{padding-left:var(--s-4);padding-right:var(--s-4)}
   .dmk-meter{flex:1 1 45%}
 }
@@ -260,7 +275,7 @@ function 读位置() {
       if (typeof p.x === 'number' && typeof p.y === 'number') return p;
     }
   } catch (e) { /* 用默认 */ }
-  return { x: 0.975, y: 0.42 };
+  return { x: 0.96, y: 0.42 };
 }
 
 function 存位置(p) {
@@ -417,38 +432,62 @@ export function 挂载() {
   };
   页面表.forEach(function (p) { if (p.子) 状态.子[p.键] = p.子[0]; });
 
-  /* ---- 胶囊拖动 ---- */
+  /* ---- 胶囊拖动（尺寸 44×44，随视口夹取） ---- */
+  const 胶囊尺寸 = 44;
+  const 胶囊半 = 胶囊尺寸 / 2;
+  const 留边 = 6;
+  let 缩放计时 = null;
+  let 缩放处理 = null;
   (function () {
     const 位 = 读位置();
+    const 夹取 = function (l, t) {
+      const W = win.innerWidth || 1280, H = win.innerHeight || 800;
+      return {
+        l: Math.max(留边, Math.min(W - 胶囊尺寸 - 留边, l)),
+        t: Math.max(留边, Math.min(H - 胶囊尺寸 - 留边, t)),
+      };
+    };
     const 摆放 = function () {
       const W = win.innerWidth || 1280, H = win.innerHeight || 800;
-      胶囊.style.left = Math.max(0, Math.min(W - 36, 位.x * W - 18)) + 'px';
-      胶囊.style.top = Math.max(0, Math.min(H - 36, 位.y * H - 18)) + 'px';
+      const p = 夹取(位.x * W - 胶囊半, 位.y * H - 胶囊半);
+      胶囊.style.left = p.l + 'px';
+      胶囊.style.top = p.t + 'px';
     };
     摆放();
+    缩放处理 = function () {
+      clearTimeout(缩放计时);
+      缩放计时 = setTimeout(摆放, 120);
+    };
+    try { win.addEventListener('resize', 缩放处理); } catch (err) { /* 忽略 */ }
     let 拖 = null;
     胶囊.addEventListener('pointerdown', function (e) {
-      拖 = { x: e.clientX, y: e.clientY, l: parseFloat(胶囊.style.left), t: parseFloat(胶囊.style.top), moved: false };
+      拖 = { x: e.clientX, y: e.clientY, l: parseFloat(胶囊.style.left) || 0, t: parseFloat(胶囊.style.top) || 0, moved: false };
       try { 胶囊.setPointerCapture(e.pointerId); } catch (err) { /* 老浏览器 */ }
     });
     胶囊.addEventListener('pointermove', function (e) {
       if (!拖) return;
       const dx = e.clientX - 拖.x, dy = e.clientY - 拖.y;
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) 拖.moved = true;
-      胶囊.style.left = Math.max(0, Math.min((win.innerWidth || 1280) - 36, 拖.l + dx)) + 'px';
-      胶囊.style.top = Math.max(0, Math.min((win.innerHeight || 800) - 36, 拖.t + dy)) + 'px';
+      const p = 夹取(拖.l + dx, 拖.t + dy);
+      胶囊.style.left = p.l + 'px';
+      胶囊.style.top = p.t + 'px';
     });
     胶囊.addEventListener('pointerup', function () {
       if (!拖) return;
       if (拖.moved) {
-        位.x = (parseFloat(胶囊.style.left) + 18) / (win.innerWidth || 1280);
-        位.y = (parseFloat(胶囊.style.top) + 18) / (win.innerHeight || 800);
+        const W = win.innerWidth || 1280, H = win.innerHeight || 800;
+        const p = 夹取(parseFloat(胶囊.style.left) || 0, parseFloat(胶囊.style.top) || 0);
+        胶囊.style.left = p.l + 'px';
+        胶囊.style.top = p.t + 'px';
+        位.x = (p.l + 胶囊半) / W;
+        位.y = (p.t + 胶囊半) / H;
         存位置(位);
       } else {
         开合(!状态.开);
       }
       拖 = null;
     });
+    胶囊.addEventListener('pointercancel', function () { 拖 = null; });
     胶囊.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); 开合(!状态.开); }
     });
@@ -459,12 +498,16 @@ export function 挂载() {
     抽屉节点.classList.toggle('dmk-on', 开);
     scrim.classList.toggle('dmk-on', 开);
     if (开) {
+      try { win.dispatchEvent(new (win.Event || Event)('mz-jsz-close')); } catch (e) { /* 忽略 */ }
       渲染();
       try { 抽屉节点.setAttribute('tabindex', '-1'); 抽屉节点.focus(); } catch (e) { /* 忽略 */ }
     } else {
       状态.滚 = body.scrollTop || 0;
     }
   }
+
+  const 互斥关闭 = function () { if (状态.开) 开合(false); };
+  try { win.addEventListener('mz-shell-close', 互斥关闭); } catch (e) { /* 忽略 */ }
 
   scrim.addEventListener('click', function () { 开合(false); });
   close.addEventListener('click', function () { 开合(false); });
@@ -1089,6 +1132,8 @@ export function 挂载() {
     状态: 状态,
     销毁: function () {
       try { 取消订阅(); } catch (e) { /* 忽略 */ }
+      try { clearTimeout(缩放计时); if (缩放处理) win.removeEventListener('resize', 缩放处理); } catch (e) { /* 忽略 */ }
+      try { win.removeEventListener('mz-shell-close', 互斥关闭); } catch (e) { /* 忽略 */ }
       关设置();
       if (root.parentNode) root.parentNode.removeChild(root);
       try { delete win.__DMK_SHELL__; } catch (e) { win.__DMK_SHELL__ = undefined; }
