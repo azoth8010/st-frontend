@@ -1,15 +1,14 @@
 // ============================================================
-// 迷宫饭 · 图鉴外壳（胶囊 → 居中卡片，4 个一级页）
+// 迷宫饭 · 冒险面板外壳（v2：冷素白宣纸 / 深石青蓝洗底 · 斜切构图）
 //
-// 设计见 04-Toolkit/前端平台/信息架构.md
 // 约束（sillytavern-embedded-ui）：
-//   · 模型/用户内容一律 textContent，不用 innerHTML
-//   · 单例、防重复挂载；关闭走一条清理路径
-//   · 不用 100vh 单策略，用 100dvh + 回退
-//   · 刷新保留当前页与滚动位置
-//   · 键盘可用：Esc 关闭、Tab 可走完、焦点进入抽屉
+//   · 模型/用户内容一律 textContent，不用 innerHTML 拼动态值
+//   · 单例、防重复挂载；销毁完整解绑监听与清理 DOM
+//   · 双主题 data-theme 只挂在 #dmk-root 上，不污染宿主 :root
+//   · 100vh + 100dvh 回退 + safe-area-inset
+//   · 键盘可用：Esc 关闭、Focus 可见
 //
-// 数据全部来自 adapter.js（只读桥）。本文件不出现任何 MVU 路径字符串。
+// 数据全部来自 adapter.js 与 interaction.js（只读桥）。
 // ============================================================
 
 import { 格式化时刻, 格式化位置, 深度名 } from '../../adapter.js';
@@ -22,227 +21,351 @@ const 根ID = 'dmk-root';
 const 胶囊ID = 'dmk-capsule';
 const 位置键 = 'dmk:shell:pos';
 const 页面键 = 'dmk:shell:page';
+const 主题键 = 'dmk:theme';
 
-const 页面表 = [
-  { 键: '玩家', 子: ['状态', '装备技能', '背包', '委托'] },
-  { 键: '世界', 子: ['地图', '编年'] },
-  { 键: '里程碑', 子: null },
-  { 键: '传闻', 子: null },
-  { 键: '关系', 子: null },
-  { 键: '料理', 子: ['灶台', '食材', '图鉴'] },
+const 主页表 = ['玩家', '背包', '世界', '关系', '料理'];
+
+const 里程碑表 = [
+  ['M01', '首次独自解决一次遭遇'], ['M02', '首次做出绝品料理'],
+  ['M03', '首次带全队活着回来'], ['M04', '首次识别魔物并记录'],
+  ['M05', '首次复活他人'], ['M06', '死过一次并复活'],
+  ['M07', '成为黄金之国国王'],
 ];
 
-const 样式 = `
+const 图标SVG = {
+  锅: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5v-3z"/><path d="M2 12h2M20 12h2M9 8c0-1.5 1-1.5 1-3M14 8c0-1.5 1-1.5 1-3"/></svg>',
+  日: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.55 1.55M17.52 17.52l1.55 1.55M2 12h2.2M19.8 12H22M4.93 19.07l1.55-1.55M17.52 6.48l1.55-1.55"/></svg>',
+  夜: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  齿轮: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  关: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+};
 
-/* ===== 布局：居中卡片，不做位移动画 ===== */
+const 样式 = `
 #${根ID}{position:fixed;inset:0;z-index:2147483640;pointer-events:none;
   font-family:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
-  -webkit-font-smoothing:antialiased}
+  -webkit-font-smoothing:antialiased;color:var(--ink)}
 #${根ID} *{box-sizing:border-box;min-width:0}
-#${胶囊ID}{position:fixed;width:44px;height:44px;border-radius:50%;pointer-events:auto;
-  background:rgba(53,39,34,.62);border:1px solid rgba(249,241,223,.5);color:#f9f1df;
-  display:flex;align-items:center;justify-content:center;font-size:15.5px;line-height:1;
-  cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;
-  box-shadow:var(--sh-1);transition:opacity 120ms ease}
+
+/* ===== 悬浮球（八角斜切印章，与金手指同款） ===== */
+#${胶囊ID}{position:fixed;width:44px;height:44px;padding:0;pointer-events:auto;
+  border:2px solid var(--ball-ring);background:var(--ball-bg);color:var(--ball-fg);
+  display:flex;align-items:center;justify-content:center;cursor:grab;
+  clip-path:polygon(14% 0,100% 0,100% 86%,86% 100%,0 100%,0 14%);
+  user-select:none;-webkit-user-select:none;touch-action:none;
+  box-shadow:0 8px 20px -8px rgba(0,0,0,.45);
+  transition:background 120ms ease,color 120ms ease,transform 120ms ease;
+  -webkit-tap-highlight-color:transparent}
 #${胶囊ID}:active{cursor:grabbing}
-#${胶囊ID}:hover{opacity:.85}
-.dmk-scrim{position:fixed;inset:0;background:var(--scrim);pointer-events:none;
-  opacity:0;visibility:hidden;transition:opacity 120ms ease,visibility 120ms}
+#${胶囊ID}:hover{background:var(--crimson);border-color:var(--crimson);color:#fff}
+#${胶囊ID} svg{width:20px;height:20px;display:block;pointer-events:none}
+
+/* ===== 整幅幕布（日间清透冷素白 / 夜间深石青蓝洗底） ===== */
+.dmk-scrim{position:fixed;inset:0;pointer-events:none;
+  background-color:var(--canvas);background-image:var(--grain),var(--veil);
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  opacity:0;visibility:hidden;transition:opacity 180ms ease,visibility 180ms}
+.dmk-scrim::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(520px 360px at 96% 8%,var(--splash-a),transparent 65%),
+             radial-gradient(480px 320px at 4% 94%,var(--splash-b),transparent 65%)}
 .dmk-scrim.dmk-on{opacity:1;visibility:visible;pointer-events:auto}
 
+/* 超大号水印底字 */
+.dmk-wm{position:fixed;right:26px;bottom:-18px;pointer-events:none;user-select:none;
+  font:700 clamp(78px,15vw,186px)/.9 var(--serif);letter-spacing:.12em;
+  color:var(--wm-color);font-style:italic;transform:rotate(-2deg);
+  opacity:0;transition:opacity 180ms ease}
+.dmk-wm.dmk-on{opacity:1}
+
+/* ===== 主舞台（无固定 700px 死高，随内容收放） ===== */
 .dmk-drawer{position:fixed;top:50%;left:50%;
-  width:min(920px,calc(100vw - 40px));height:min(760px,calc(100vh - 112px));height:min(760px,calc(100dvh - 112px));
-  background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-lg);
-  display:flex;flex-direction:column;overflow:hidden;
+  width:min(1040px,calc(100vw - 148px));
+  max-height:calc(100vh - 56px);max-height:calc(100dvh - 56px);
+  display:flex;flex-direction:column;gap:12px;color:var(--ink);
   opacity:0;visibility:hidden;pointer-events:none;
   transform:translate(-50%,-50%) scale(.985);
-  transition:opacity 120ms ease,transform 120ms ease,visibility 120ms;
-  box-shadow:var(--sh-5)}
+  transition:opacity 160ms ease,transform 160ms ease,visibility 160ms}
 .dmk-drawer.dmk-on{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
-@media (prefers-reduced-motion:reduce){.dmk-drawer,.dmk-scrim{transition:none}}
-@media (max-width:560px){
-  .dmk-drawer{width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));
-    height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
-    height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
-    border-radius:var(--r-md);border-left:0;border-right:0}
-  .dmk-hd{padding-top:max(var(--s-3),env(safe-area-inset-top,0px))}
-  .dmk-ft{padding-bottom:max(var(--s-2),env(safe-area-inset-bottom,0px))}
-}
 
-/* 纸纹：只做一层，不叠分离机制 */
-.dmk-drawer::before{content:"";position:absolute;inset:0;pointer-events:none;
-  background:radial-gradient(700px 420px at 18% 8%,rgba(255,255,255,.22),transparent 70%)}
-.dmk-drawer>*{position:relative;z-index:1}
-
-/* ===== 页眉 ===== */
-.dmk-hd{padding:var(--s-4) var(--s-6) var(--s-3);border-bottom:1px solid var(--border);
-  background:var(--surface-raised);flex:0 0 auto}
-.dmk-hd1{display:flex;align-items:flex-start;gap:var(--s-3)}
-.dmk-hd-title{flex:1;min-width:0}
-.dmk-hd-title h1{margin:0;font:600 20px/1.3 var(--serif);letter-spacing:2px;color:var(--text-primary)}
-.dmk-hd-meta{margin:var(--s-1) 0 0;font-size:14.5px;line-height:1.6;color:var(--text-secondary);
-  border:0;background:none}
-.dmk-epigraph{margin:var(--s-2) 0 0;padding:0 0 var(--s-2);font:13.5px/1.7 var(--serif);
-  color:var(--text-tertiary);border-bottom:1px solid var(--border)}
-.dmk-epigraph:empty{display:none}
-.dmk-gear,.dmk-close{width:40px;height:40px;flex:0 0 auto;border:1px solid var(--border-strong);
-  border-radius:var(--r-md);background:transparent;color:var(--text-secondary);
-  font-size:18px;cursor:pointer;line-height:1;display:inline-flex;align-items:center;justify-content:center;
-  -webkit-tap-highlight-color:transparent}
-.dmk-gear:hover,.dmk-close:hover{border-color:var(--danger);color:var(--danger)}
-.dmk-meters{display:flex;gap:var(--s-3);margin-top:var(--s-3);flex-wrap:wrap}
-.dmk-meter{flex:1 1 120px;min-width:110px}
-.dmk-meter .lab{display:flex;justify-content:space-between;font-size:14.5px;color:var(--text-secondary)}
-.dmk-meter .lab b{font-weight:600;color:var(--text-primary);font-variant-numeric:tabular-nums}
-.dmk-bar{height:4px;margin-top:var(--s-1);background:var(--paper-deep);overflow:hidden}
-.dmk-bar i{display:block;height:100%;background:var(--action)}
-.dmk-bar.dmk-hp i{background:var(--hp)} .dmk-bar.dmk-mp i{background:var(--mp)}
-.dmk-bar.dmk-jade i{background:var(--success)}
-
-/* ===== 页签 ===== */
-.dmk-tabs{display:flex;border-bottom:1px solid var(--border-strong);
-  background:var(--surface-raised);flex:0 0 auto;
-  overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+/* ===== 顶部无标题：浮空斜切缎带 + 日/夜/齿轮/关闭 ===== */
+.dmk-top{display:flex;align-items:flex-end;gap:10px;border-bottom:1px solid var(--hairline-strong);
+  padding-bottom:6px;flex:0 0 auto}
+.dmk-tabs{display:flex;align-items:flex-end;gap:6px;flex:1;overflow-x:auto;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none}
 .dmk-tabs::-webkit-scrollbar{display:none}
-.dmk-tab{flex:1 0 auto;min-height:44px;padding:var(--s-2) var(--s-3);border:0;background:transparent;cursor:pointer;
-  font-size:15px;color:var(--text-secondary);position:relative;white-space:nowrap;
+.dmk-tab{flex:0 0 auto;border:0;min-height:36px;padding:7px 22px 6px;cursor:pointer;white-space:nowrap;
+  background:var(--tab-idle);color:var(--tab-idle-ink);
+  font:600 15px/1.1 var(--serif);letter-spacing:.14em;
+  clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);
+  transition:background 120ms,color 120ms,transform 120ms;
   -webkit-tap-highlight-color:transparent}
-.dmk-tab[aria-selected="true"]{color:var(--text-primary);font-weight:600}
-.dmk-tab[aria-selected="true"]::after{content:"";position:absolute;left:22%;right:22%;bottom:-1px;
-  height:2px;background:var(--action)}
-.dmk-subs{display:flex;gap:var(--s-2);padding:var(--s-2) var(--s-6);overflow-x:auto;
-  -webkit-overflow-scrolling:touch;scrollbar-width:none;
-  border-bottom:1px solid var(--border);flex:0 0 auto}
-.dmk-subs::-webkit-scrollbar{display:none}
-.dmk-sub{flex:0 0 auto;min-height:36px;padding:var(--s-1) var(--s-3);border:1px solid var(--border-strong);
-  border-radius:var(--r-sm);background:transparent;color:var(--text-secondary);
-  font-size:14px;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
-.dmk-sub[aria-selected="true"]{background:var(--action);border-color:var(--action);color:var(--text-on-action)}
-.dmk-body{flex:1;overflow-y:auto;padding:var(--s-4) var(--s-6) var(--s-6);
-  scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
+.dmk-tab:hover{background:var(--teal);color:var(--teal-ink);transform:translateY(-1px)}
+.dmk-tab[aria-selected="true"]{background:var(--crimson);color:var(--crimson-ink);
+  padding:9px 26px 8px;font-size:16px;font-weight:700;transform:translateY(-1px) rotate(-1deg)}
 
-/* ===== 内容 ===== */
-.dmk-sec{margin:0 0 var(--s-4)}
-.dmk-sec h3{margin:0 0 var(--s-2);font-size:14.5px;font-weight:600;color:var(--text-secondary);
-  letter-spacing:1px;border-bottom:1px solid var(--border);padding-bottom:var(--s-1)}
-.dmk-row{display:flex;gap:var(--s-3);padding:var(--s-2) 0;
-  border-bottom:1px dashed var(--border);font-size:16.5px}
+.dmk-tools{display:flex;gap:6px;flex:0 0 auto;margin-left:auto}
+.dmk-ico,.dmk-gear,.dmk-close{width:36px;height:36px;flex:0 0 auto;
+  border:1px solid var(--hairline-strong);background:var(--slip);color:var(--ink);
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;
+  clip-path:polygon(16% 0,100% 0,100% 84%,84% 100%,0 100%,0 16%);
+  transition:background 120ms,color 120ms,border-color 120ms;
+  -webkit-tap-highlight-color:transparent}
+.dmk-ico:hover,.dmk-gear:hover,.dmk-close:hover{background:var(--crimson);border-color:var(--crimson);color:#fff}
+.dmk-ico svg,.dmk-gear svg,.dmk-close svg{width:16px;height:16px;display:block;pointer-events:none}
+
+/* ===== GM 锐评（始终展开、不折叠） ===== */
+.dmk-gm{display:flex;align-items:baseline;gap:12px;flex:0 0 auto;
+  padding:5px 18px 5px 10px;align-self:flex-start;max-width:100%;
+  background:var(--slip);border-left:4px solid var(--crimson);box-shadow:var(--panel-shadow);
+  clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+.dmk-gm b{font:700 11.5px var(--serif);letter-spacing:.14em;color:var(--crimson);white-space:nowrap;
+  padding:1px 6px;border:1px solid var(--crimson);transform:skewX(-8deg)}
+.dmk-gm span{font:600 13.5px/1.55 var(--serif);color:var(--ink);word-break:break-word}
+
+/* ===== 正文滚动画布（4px 细滚动条） ===== */
+.dmk-body{overflow-y:auto;overflow-x:hidden;padding:6px 6px 14px;min-height:0;
+  scrollbar-width:thin;scrollbar-color:var(--crimson) transparent}
+.dmk-body::-webkit-scrollbar{width:4px;height:4px}
+.dmk-body::-webkit-scrollbar-thumb{background:var(--crimson);border-radius:2px}
+.dmk-body::-webkit-scrollbar-track{background:transparent}
+
+/* ===== 手机小切页（桌面隐藏） ===== */
+.dmk-mtabs{display:none;gap:6px;margin-bottom:12px;flex:0 0 auto}
+.dmk-mtab{flex:1;min-height:36px;padding:6px 4px;border:1px solid var(--hairline-strong);
+  background:var(--slip);color:var(--ink-2);font:700 13px var(--serif);cursor:pointer;
+  clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);
+  -webkit-tap-highlight-color:transparent}
+.dmk-mtab[aria-selected="true"]{background:var(--ribbon);color:var(--ribbon-ink);border-color:var(--ribbon)}
+
+/* ===== 尖锐斜切标头 & 细线排印 ===== */
+.dmk-rh{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  border-bottom:1px solid var(--hairline-strong);margin-bottom:10px}
+.dmk-rh h3{margin:0;display:inline-flex;align-items:center;padding:4px 20px 4px 12px;
+  background:var(--ribbon);color:var(--ribbon-ink);
+  font:700 13.5px/1.2 var(--serif);letter-spacing:.14em;
+  clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+.dmk-rh h3.is-red{background:var(--crimson);color:var(--crimson-ink)}
+.dmk-rh h3.is-teal{background:var(--teal);color:var(--teal-ink)}
+.dmk-rh small{font:600 12px var(--serif);color:var(--ink-3);letter-spacing:.06em;white-space:nowrap}
+
+.dmk-zone{padding:2px 0 6px}
+.dmk-slip{background:var(--slip);background-image:var(--grain);padding:14px 18px;
+  border:1px solid var(--slip-border);box-shadow:var(--panel-shadow);
+  border-left:3px solid var(--hairline-strong)}
+
+.dmk-row{display:flex;align-items:baseline;gap:10px;padding:7px 2px;
+  border-bottom:1px solid var(--hairline);font-size:14.5px}
 .dmk-row:last-child{border-bottom:0}
-.dmk-row .k{flex:0 0 78px;color:var(--text-secondary);font-size:13.5px}
-.dmk-row .v{flex:1;color:var(--text-primary);word-break:break-word;line-height:1.7}
-.dmk-row[data-done] .v{color:var(--action);font-weight:600}
-.dmk-mile{display:flex;align-items:baseline;gap:var(--s-3);padding:var(--s-2) 0;
-  border-bottom:1px dashed var(--border);font-size:16.5px}
+.dmk-row .k{flex:0 0 auto;min-width:56px;font:600 12px var(--serif);color:var(--ink-3)}
+.dmk-row .v{flex:1;color:var(--ink);line-height:1.55;word-break:break-word}
+.dmk-row .val{font:700 14.5px var(--serif);color:var(--crimson);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dmk-empty{padding:16px 6px;font-size:13.5px;color:var(--ink-3);line-height:1.7}
+
+/* ===== 1. 玩家：非对称三栏 ===== */
+.dmk-pl{display:grid;grid-template-columns:1fr 1.08fr 1fr;grid-template-rows:auto 1fr;
+  grid-template-areas:"id stats right" "ail stats right";gap:14px 24px;align-items:start}
+.dmk-pl-id{grid-area:id}
+.dmk-pl-ail{grid-area:ail}
+.dmk-pl-stats{grid-area:stats}
+.dmk-pl-right{grid-area:right;display:flex;flex-direction:column;gap:18px}
+
+.dmk-vt-list{display:flex;flex-direction:column;gap:9px;margin-top:12px;padding-top:12px;
+  border-top:1px dashed var(--hairline-strong)}
+.dmk-vt{display:grid;grid-template-columns:56px 1fr 56px;gap:8px;align-items:center}
+.dmk-vt .lb{font:700 12.5px var(--serif);display:flex;align-items:center;gap:4px}
+.dmk-vt .w{font-size:10px;padding:0 4px;background:var(--crimson);color:#fff;transform:skewX(-10deg)}
+.dmk-vt .tr{height:9px;background:var(--tint);border:1px solid var(--hairline);
+  transform:skewX(-18deg);overflow:hidden}
+.dmk-vt .tr i{display:block;height:100%}
+.dmk-vt.hp .tr i{background:var(--hp)}
+.dmk-vt.mp .tr i{background:var(--mp)}
+.dmk-vt.low .tr i{background:var(--crimson)}
+.dmk-vt.ok .tr i{background:var(--ok)}
+.dmk-vt .n{text-align:right;font:700 12.5px var(--serif);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.dmk-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:0}
+.dmk-chip{display:inline-flex;align-items:baseline;gap:5px;padding:4px 11px;transform:skewX(-8deg);
+  background:var(--crimson);color:var(--crimson-ink);font-size:12px;font-weight:600}
+.dmk-chip[data-lv="2"]{background:var(--warn);color:#fff8ed}
+.dmk-chip[data-lv="1"]{background:#8d5f29;color:#fff8ed}
+.dmk-chip[data-lv="0"]{background:var(--teal);color:var(--teal-ink)}
+.dmk-chip>*{transform:skewX(8deg)}
+.dmk-chip .cp,.dmk-chip .cr{font-weight:400;opacity:.92;font-size:11px}
+
+.dmk-radar{display:flex;justify-content:center;padding:4px 0 8px}
+.dmk-radar svg{display:block;width:100%;max-width:252px;height:auto}
+.dmk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
+  padding-top:10px;border-top:1px solid var(--hairline)}
+.dmk-cell{padding:6px 4px;display:flex;align-items:baseline;justify-content:center;gap:5px;
+  background:var(--tint);border-bottom:2px solid var(--hairline-strong)}
+.dmk-cell .n{font:600 11.5px var(--serif);color:var(--ink-3)}
+.dmk-cell .q{font:700 18px/1.2 var(--serif);color:var(--ink);font-variant-numeric:tabular-nums}
+
+.dmk-tag{font-size:11px;padding:1px 6px;border:1px solid var(--hairline-strong);color:var(--ink-2);margin-left:4px}
+.dmk-mile{display:flex;align-items:baseline;gap:8px;padding:6px 2px;
+  border-bottom:1px dashed var(--hairline);font-size:13px}
 .dmk-mile:last-child{border-bottom:0}
-.dmk-mile .n{flex:1;min-width:0;line-height:1.6;color:var(--text-primary);word-break:break-word}
-.dmk-mile .n b{font-weight:600;color:var(--text-secondary);margin-right:var(--s-2);font-variant-numeric:tabular-nums}
-.dmk-mile .s{flex:0 0 auto;font-size:13.5px;color:var(--text-tertiary)}
-.dmk-mile[data-done="1"] .n{color:var(--action);font-weight:600}
-.dmk-mile[data-done="1"] .n b{color:var(--action)}
-.dmk-mile[data-done="1"] .s{color:var(--action)}
-.dmk-quote{padding:var(--s-2) 0;border-bottom:1px dashed var(--border);font-size:15.5px;
-  line-height:1.8;color:var(--text-primary);word-break:break-word}
-.dmk-quote:last-child{border-bottom:0}
-.dmk-quote::before{content:"· ";color:var(--text-tertiary)}
-.dmk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:var(--s-2)}
-.dmk-cell{background:var(--surface-raised);border:1px solid var(--border);
-  border-radius:var(--r-sm);padding:var(--s-2);text-align:center}
-.dmk-cell .n{font-size:13.5px;color:var(--text-secondary)}
-.dmk-cell .q{font-size:17.5px;font-weight:600;color:var(--text-primary);margin-top:var(--s-1)}
-.dmk-radar{display:flex;justify-content:center;margin:var(--s-2) 0 0}
-.dmk-radar svg{display:block;width:100%;max-width:260px;height:auto}
-.dmk-radar .axis{stroke:var(--border);stroke-width:1}
-.dmk-radar .ring{fill:none;stroke:var(--border);stroke-width:1}
-.dmk-radar .ring.is-outer{stroke:var(--border-strong)}
-.dmk-radar .shape{fill:rgba(140,90,43,.16);stroke:#8c5a2b;stroke-width:1.6;stroke-linejoin:round}
-.dmk-radar .dot{fill:#8c5a2b}
-.dmk-radar .t{font:11.5px var(--serif);fill:var(--text-secondary)}
-.dmk-tag{display:inline-block;padding:1px var(--s-2);border:1px solid var(--border-strong);
-  border-radius:var(--r-sm);font-size:13.5px;color:var(--text-secondary);margin:var(--s-1) var(--s-1) 0 0}
-.dmk-empty{padding:var(--s-8) var(--s-2);text-align:center;
-  color:var(--text-secondary);font-size:15.5px;line-height:1.8}
-.dmk-avatar img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
-.dmk-avatar{width:84px;height:84px;flex:0 0 auto;border-radius:var(--r-md);overflow:hidden;
-  background:var(--action);color:var(--text-on-action);
-  display:flex;align-items:center;justify-content:center;font-size:27.5px;font-weight:600;
-  border:2px solid var(--border-strong)}
-.dmk-who{display:flex;gap:var(--s-3);padding:var(--s-2) 0;border-bottom:1px dashed var(--border)}
-.dmk-who .info{flex:1;min-width:0}
-.dmk-who .nm{font-size:17px;color:var(--text-primary);display:flex;gap:var(--s-2);align-items:baseline}
-.dmk-who .nm small{font-size:15px;color:var(--action)}
-.dmk-who .rel{font-size:15px;color:var(--text-secondary);margin-top:var(--s-1);word-break:break-word}
-/* ===== 异常 chips ===== */
-.dmk-chips{display:flex;flex-wrap:wrap;gap:var(--s-1);margin:var(--s-1) 0 var(--s-2)}
-.dmk-chip{display:flex;align-items:baseline;gap:6px;padding:3px 8px;border-radius:var(--r-sm);
-  border:1px solid var(--border);border-left:3px solid var(--border);background:var(--surface-raised);
-  font-size:14px;color:var(--text-primary)}
-.dmk-chip .cp,.dmk-chip .cr{font-size:12.5px;color:var(--text-secondary)}
-.dmk-chip[data-lv="2"]{border-left-color:#c08a3e}
-.dmk-chip[data-lv="3"]{border-left-color:#a33a2a}
-.dmk-chip[data-lv="0"]{border-left-color:#7b6ca8}
+.dmk-mile .code{font:700 11.5px var(--serif);color:var(--ink-3);min-width:28px}
+.dmk-mile .tx{flex:1;color:var(--ink-2);line-height:1.45}
+.dmk-mile[data-done="1"] .code{color:var(--crimson)}
+.dmk-mile[data-done="1"] .tx{color:var(--ink);font-weight:600}
+.dmk-seal{padding:1px 6px;background:var(--crimson);color:#fff;font:700 10.5px var(--serif);
+  transform:rotate(-3deg);white-space:nowrap}
 
-/* ===== 地图 ===== */
-.dmk-mapwrap{position:relative;width:100%;background:#241d15;
-  border:1px solid var(--border-strong);border-radius:var(--r-sm);overflow:hidden}
-.dmk-mapwrap img{display:block;width:100%;height:auto;pointer-events:none;-webkit-user-drag:none}
-.dmk-node{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;
+/* ===== 2. 背包（与料理独立） ===== */
+.dmk-bag-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:26px;align-items:start}
+
+/* ===== 3. 世界（默认迷宫剖面；前往与编年/传闻/委托彻底分离） ===== */
+.dmk-wd-top{display:grid;grid-template-columns:1.45fr 1fr;gap:24px;align-items:start}
+.dmk-map-shell{background:var(--slip);padding:10px;box-shadow:var(--panel-shadow);border:1px solid var(--hairline-strong)}
+.dmk-mapwrap{position:relative;width:100%;aspect-ratio:4/3;background:var(--tint);overflow:hidden}
+.dmk-mapwrap.is-maze{aspect-ratio:2/3;max-height:56vh;max-height:56dvh;width:auto;max-width:100%;margin:0 auto}
+.dmk-mapwrap img{width:100%;height:100%;object-fit:contain;display:block;filter:var(--map-filter)}
+.dmk-diag{padding:16px;font-size:13px;color:var(--crimson);line-height:1.7}
+
+.dmk-node{position:absolute;transform:translate(-50%,-50%);width:36px;height:36px;
   border:0;background:transparent;cursor:pointer;padding:0}
-.dmk-node::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-  width:11px;height:11px;border-radius:50%;background:var(--paper-raised);
-  border:1.5px solid var(--text-primary);transition:transform 120ms ease}
-.dmk-node:hover::after,.dmk-node:focus-visible::after{transform:translate(-50%,-50%) scale(1.5)}
-.dmk-node.dmk-here::after{width:15px;height:15px;background:#f2d27a;
-  box-shadow:0 0 0 4px rgba(242,210,122,.3)}
+.dmk-node::after{content:"";position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%) rotate(45deg);width:11px;height:11px;
+  background:#fafaf8;border:2px solid #1b1d20;box-shadow:0 2px 5px rgba(0,0,0,.4)}
+.dmk-node.dmk-here::after{width:15px;height:15px;background:var(--crimson);
+  border-color:#fafaf8;box-shadow:0 0 0 4px rgba(207,31,60,.3)}
+
 .dmk-band{position:absolute;left:0;right:0;width:100%;border:0;cursor:pointer;
-  background:rgba(249,241,223,.13);border-top:1px solid rgba(249,241,223,.6);
-  border-bottom:1px solid rgba(249,241,223,.6);padding:0}
-.dmk-band.dmk-here{background:rgba(242,210,122,.22)}
-.dmk-band:hover{background:rgba(249,241,223,.25)}
-.dmk-maptabs{display:flex;gap:var(--s-2);margin-bottom:var(--s-3)}
-.dmk-diag{padding:var(--s-3);font-size:13.5px;color:var(--danger);line-height:1.8}
-.dmk-detail{margin-top:var(--s-3);padding:var(--s-3);border:1px solid var(--border-strong);
-  background:var(--surface-raised);border-radius:var(--r-sm);font-size:15.5px;line-height:1.8}
-.dmk-detail h3{margin:0 0 var(--s-1);font:600 16px var(--serif);color:var(--text-primary)}
-.dmk-btn{min-height:40px;padding:var(--s-2) var(--s-3);border:1px solid var(--action);border-radius:var(--r-sm);
-  background:transparent;color:var(--action);font-size:14px;cursor:pointer;
+  border-top:1px dashed rgba(207,31,60,.55);background:transparent;padding:0 6px 0 0;
+  display:flex;align-items:center;justify-content:flex-end}
+.dmk-band:hover{background:rgba(207,31,60,.12)}
+.dmk-band.dmk-here{background:rgba(207,31,60,.2);border-top:1.5px solid var(--crimson);border-bottom:1.5px solid var(--crimson)}
+.dmk-band span{font:700 10.5px var(--serif);padding:1px 5px;background:rgba(246,245,241,.92);color:#1b1d20;
+  pointer-events:none}
+
+.dmk-maptabs{display:inline-flex;gap:6px}
+.dmk-sub{border:1px solid var(--hairline-strong);background:transparent;color:var(--ink-2);
+  padding:2px 11px;min-height:28px;font:700 12px var(--serif);cursor:pointer;transform:skewX(-10deg)}
+.dmk-sub[aria-selected="true"]{background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
+
+.dmk-wd-info{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:22px;margin-top:22px;
+  padding-top:18px;border-top:1px solid var(--hairline-strong);align-items:start}
+.dmk-quote{padding:8px 0 8px 11px;border-left:3px solid var(--gold);margin-bottom:8px;
+  font:500 13.5px/1.65 var(--serif);color:var(--ink);word-break:break-word}
+.dmk-quote:last-child{margin-bottom:0}
+.dmk-quest{padding:9px 12px;background:var(--slip);border-left:3.5px solid var(--crimson);margin-bottom:9px;
+  box-shadow:0 4px 12px -10px rgba(0,0,0,.35)}
+.dmk-quest:last-child{margin-bottom:0}
+.dmk-quest .t{display:flex;justify-content:space-between;align-items:baseline;font:700 14px var(--serif);gap:8px}
+.dmk-quest .s{font-size:12.5px;color:var(--ink-2);margin-top:4px;line-height:1.55}
+
+.dmk-detail p{margin:0 0 10px;font:500 14px/1.75 var(--serif);color:var(--ink-2)}
+.dmk-detail .mob{margin:0 0 16px;font-size:12.5px;color:var(--ink-3);line-height:1.6}
+.dmk-btn{border:0;min-height:40px;padding:9px 22px;background:var(--crimson);color:var(--crimson-ink);
+  font:700 14px var(--serif);letter-spacing:.12em;cursor:pointer;
+  clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);
   -webkit-tap-highlight-color:transparent}
-.dmk-btn:hover{background:var(--action);color:var(--text-on-action)}
-.dmk-btn.dmk-primary{background:var(--action);color:var(--text-on-action)}
+.dmk-btn:hover{opacity:.9}
+.dmk-btn.is-ghost{background:transparent;border:1px solid var(--hairline-strong);color:var(--ink);clip-path:none;padding:6px 14px}
+.dmk-btn:disabled{opacity:.45;cursor:not-allowed}
 
-/* ===== 灶台 ===== */
-.dmk-cook{display:grid;gap:var(--s-3)}
-.dmk-field label{display:block;font-size:13.5px;color:var(--text-secondary);margin-bottom:var(--s-1)}
-.dmk-field select,.dmk-field input{width:100%;min-height:42px;padding:var(--s-2);font-size:16px;
-  border:1px solid var(--border-strong);border-radius:var(--r-sm);
-  background:var(--surface-raised);color:var(--text-primary)}
-.dmk-cook-preview{padding:var(--s-3);background:var(--surface-raised);
-  border-left:3px solid var(--action);border-radius:var(--r-sm);
-  font-size:15.5px;line-height:1.8;color:var(--text-primary);word-break:break-word}
-.dmk-cook-empty{color:var(--text-secondary);font-size:15.5px}
+/* ===== 4. 关系（保持原名，不塞委托） ===== */
+.dmk-rel-sec+.dmk-rel-sec{margin-top:20px}
+.dmk-rel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
+.dmk-who{display:flex;gap:16px;padding:14px 16px;background:var(--slip);box-shadow:var(--panel-shadow);
+  border:1px solid var(--slip-border);border-left:4px solid var(--teal);align-items:center}
+.dmk-who.is-here{border-left-color:var(--crimson)}
+.dmk-avatar{width:68px;height:78px;flex:0 0 68px;background:var(--ribbon);color:var(--ribbon-ink);
+  display:flex;align-items:center;justify-content:center;font:700 24px var(--serif);
+  clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);overflow:hidden;position:relative}
+.dmk-avatar::after{content:"";position:absolute;inset:0;pointer-events:none;
+  box-shadow:inset -3px 0 0 var(--teal),inset 3px 0 0 var(--teal);opacity:.65}
+.dmk-who.is-here .dmk-avatar::after{box-shadow:inset -3px 0 0 var(--crimson),inset 3px 0 0 var(--crimson);opacity:.9}
+.dmk-avatar img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block;
+  filter:var(--avatar-filter-idle);transition:filter 160ms ease}
+.dmk-who.is-here .dmk-avatar img{filter:var(--avatar-filter-here)}
+.dmk-who .info{flex:1;min-width:0}
+.dmk-who .nm{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  font:700 16px var(--serif)}
+.dmk-who .aff{font:700 12px var(--serif);padding:1px 8px;transform:skewX(-10deg);
+  background:var(--ok);color:#fff;white-space:nowrap}
+.dmk-who .aff.neg{background:var(--crimson)}
+.dmk-who .rel{margin-top:4px;font-size:13px;color:var(--ink-2);line-height:1.55;word-break:break-word}
 
-/* ===== 设置 ===== */
-.dmk-set{position:absolute;inset:0;z-index:3;background:var(--surface);
-  display:none;flex-direction:column}
+/* ===== 5. 料理（与背包独立）：灶台 + 动态菜单图鉴 ===== */
+.dmk-ck-top{display:grid;grid-template-columns:1fr 1.15fr;gap:24px;align-items:start}
+.dmk-field{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center;margin-bottom:10px}
+.dmk-field label{font:700 12.5px var(--serif);color:var(--ink-2)}
+.dmk-field select,.dmk-field input{width:100%;min-height:40px;padding:4px 10px;font-size:16px;
+  font-family:var(--serif);border-radius:0;
+  border:1.5px solid var(--hairline-strong);background-color:var(--canvas);color:var(--ink);cursor:pointer}
+.dmk-field input{cursor:text}
+.dmk-field select:focus,.dmk-field input:focus{border-color:var(--crimson);outline:2px solid rgba(207,31,60,.28);outline-offset:0;background-color:var(--slip)}
+.dmk-cook-preview{margin:12px 0;padding:9px 12px;border-left:3.5px solid var(--crimson);
+  background:var(--tint);font-size:13px;line-height:1.65;word-break:break-word}
+.dmk-cook-hint{margin:10px 0 0;font-size:12px;color:var(--ink-3);line-height:1.55}
+
+.dmk-can{width:100%;border:0;border-bottom:1px solid var(--hairline);background:transparent;
+  color:var(--ink);padding:8px 4px;display:flex;align-items:center;justify-content:space-between;
+  gap:10px;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dmk-can:hover{background:var(--tint)}
+.dmk-can b{font:700 14px var(--serif);display:block}
+.dmk-can span{font-size:12px;color:var(--ink-3)}
+.dmk-can em{font:700 12px var(--serif);color:var(--crimson);font-style:normal;white-space:nowrap}
+
+.dmk-dish-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 18px}
+.dmk-dish{display:flex;gap:7px;align-items:baseline;padding:7px 2px;
+  border-bottom:1px dashed var(--hairline);font-size:13px}
+.dmk-dish .no{font:700 11px var(--serif);color:var(--ink-3);min-width:20px;font-variant-numeric:tabular-nums}
+.dmk-dish .nm{flex:1;color:var(--ink-3);line-height:1.4}
+.dmk-dish.done .no{color:var(--crimson)}
+.dmk-dish.done .nm{color:var(--ink);font-weight:700}
+.dmk-dish .st{color:var(--ok);font-size:11.5px;font-weight:700;white-space:nowrap}
+
+/* ===== 设置覆盖层 ===== */
+.dmk-set{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147483645;
+  width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 48px);overflow:auto;
+  background:var(--slip);color:var(--ink);border-top:4px solid var(--crimson);
+  box-shadow:var(--panel-shadow);display:none;flex-direction:column}
 .dmk-set.dmk-on{display:flex}
-.dmk-set .dmk-hd{display:flex;align-items:center;gap:var(--s-2)}
-.dmk-switch{width:52px;height:30px;border-radius:15px;border:1px solid var(--border-strong);
-  background:var(--paper-deep);position:relative;cursor:pointer;flex:0 0 auto;padding:0;
+.dmk-set-hd{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;
+  background:var(--ribbon);color:var(--ribbon-ink)}
+.dmk-set-hd b{font:700 14.5px var(--serif);letter-spacing:.12em}
+.dmk-set-bd{padding:12px 16px 16px}
+.dmk-switch{width:52px;height:30px;border-radius:15px;border:1px solid var(--hairline-strong);
+  background:var(--tint);position:relative;cursor:pointer;flex:0 0 auto;padding:0;
   -webkit-tap-highlight-color:transparent}
 .dmk-switch::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;
-  border-radius:50%;background:var(--surface-raised);transition:left 120ms ease}
-.dmk-switch.dmk-on{background:var(--success)} .dmk-switch.dmk-on::after{left:24px}
-.dmk-ft{padding:var(--s-2) var(--s-6);border-top:1px solid var(--border);
-  display:flex;justify-content:space-between;font-size:13.5px;color:var(--text-tertiary);
-  background:var(--surface-raised);flex:0 0 auto}
+  border-radius:50%;background:var(--ink-2);transition:left 120ms ease}
+.dmk-switch.dmk-on{background:var(--ok);border-color:var(--ok)}
+.dmk-switch.dmk-on::after{left:24px;background:#fff}
 
-@media(max-width:640px){
-  .dmk-hd{padding:var(--s-3) var(--s-4) var(--s-2)}
-  .dmk-hd-title h1{font-size:19px}
-  .dmk-gear,.dmk-close{width:44px;height:44px}
-  .dmk-subs,.dmk-body{padding-left:var(--s-4);padding-right:var(--s-4)}
-  .dmk-sub{min-height:40px;padding:var(--s-2) var(--s-3)}
-  .dmk-ft{padding-left:var(--s-4);padding-right:var(--s-4)}
-  .dmk-meter{flex:1 1 45%}
+/* ===== 手机端（<760px）：无边框铺满 + 顶栏 5 导航 + 分块切换免长滚 ===== */
+@media(max-width:759px){
+  .dmk-drawer{width:100vw;height:100vh;height:100dvh;max-height:none;top:0;left:0;
+    transform:none;gap:8px;
+    padding:max(10px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px))
+            max(10px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+    background-color:var(--canvas);background-image:var(--grain),var(--veil)}
+  .dmk-drawer.dmk-on{transform:none}
+  .dmk-wm{display:none}
+  .dmk-top{gap:6px;padding-bottom:6px;align-items:center}
+  .dmk-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;flex:1;overflow:visible}
+  .dmk-tab{padding:6px 2px;font-size:12.5px;letter-spacing:0;min-height:34px;text-align:center;
+    clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}
+  .dmk-tab[aria-selected="true"]{padding:6px 2px;font-size:12.5px;transform:none}
+  .dmk-tools{gap:3px}
+  .dmk-ico,.dmk-gear,.dmk-close{width:30px;height:30px}
+  .dmk-ico svg,.dmk-gear svg,.dmk-close svg{width:14px;height:14px}
+  .dmk-gm{font-size:12.5px;padding:4px 12px 4px 8px}
+  .dmk-body{flex:1;padding:2px 0 18px;scrollbar-width:none}
+  .dmk-body::-webkit-scrollbar{display:none}
+  .dmk-mtabs{display:flex}
+  .dmk-hide-m{display:none !important}
+  .dmk-pl{grid-template-columns:1fr;grid-template-rows:auto;
+    grid-template-areas:"id" "stats" "ail" "right";gap:14px}
+  .dmk-avatar{width:58px;height:68px;flex:0 0 58px}
+  .dmk-bag-grid,.dmk-wd-top,.dmk-wd-info,.dmk-rel-grid,.dmk-ck-top{
+    grid-template-columns:1fr;gap:16px}
+  .dmk-wd-info{margin-top:0;padding-top:0;border-top:0}
+  .dmk-dish-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* 手机端状态页：星盘在异常之上（保持严格 DOM 与视觉顺序） */
+  .dmk-m-stack{display:flex;flex-direction:column;gap:16px}
 }
 `;
 
@@ -251,16 +374,22 @@ let 单例 = null;
 function 宿主() {
   try {
     if (window.parent && window.parent !== window && window.parent.document) return window.parent;
-  } catch (e) { /* 跨域就退回自身 */ }
+  } catch (e) { /* 跨域退回自身 */ }
   return window;
 }
 
 function 元素(标签, 类名, 文本) {
-  const win = 宿主();
-  const n = win.document.createElement(标签);
+  const n = 宿主().document.createElement(标签);
   if (类名) n.className = 类名;
   if (文本 !== undefined && 文本 !== null) n.textContent = String(文本);
   return n;
+}
+
+function 静态图标(名) {
+  const span = 元素('span');
+  span.style.display = 'inline-flex';
+  span.innerHTML = 图标SVG[名] || '';
+  return span.firstChild || span;
 }
 
 function 清空(n) {
@@ -274,7 +403,7 @@ function 读位置() {
       const p = JSON.parse(raw);
       if (typeof p.x === 'number' && typeof p.y === 'number') return p;
     }
-  } catch (e) { /* 用默认 */ }
+  } catch (e) { /* 默认 */ }
   return { x: 0.96, y: 0.42 };
 }
 
@@ -282,10 +411,21 @@ function 存位置(p) {
   try { 宿主().localStorage.setItem(位置键, JSON.stringify(p)); } catch (e) { /* 忽略 */ }
 }
 
+function 读主题() {
+  try { return 宿主().localStorage.getItem(主题键) === 'dark' ? 'dark' : 'light'; }
+  catch (e) { return 'light'; }
+}
+
+function 存主题(v) {
+  try { 宿主().localStorage.setItem(主题键, v === 'dark' ? 'dark' : 'light'); } catch (e) { /* 忽略 */ }
+}
+
 function 读记忆页() {
   try {
     const v = 宿主().localStorage.getItem(页面键) || '';
-    return v === '角色' ? '玩家' : v;
+    if (v === '角色' || v === '里程碑') return '玩家';
+    if (v === '传闻') return '世界';
+    return 主页表.includes(v) ? v : '';
   } catch (e) { return ''; }
 }
 
@@ -299,7 +439,6 @@ export function 挂载() {
   const win = 宿主();
   const 旧 = win.__DMK_SHELL__;
   if (旧) {
-    // root 还在就复用；root 被外部移除（例如手动清理卡死的遮罩）则先销毁再重建
     if (win.document.getElementById(根ID)) return 旧;
     旧.销毁();
   }
@@ -308,157 +447,116 @@ export function 挂载() {
   const root = 元素('div');
   root.id = 根ID;
   const style = 元素('style');
-  style.textContent = 样式Token + "\n" + 样式;
+  style.textContent = 样式Token + '\n' + 样式;
   root.appendChild(style);
 
-  /* 六维雷达：六边形网格 + 数值多边形。
-     尺寸、颜色全部写成 SVG 呈现属性，CSS 没加载也不会变成黑块。 */
-  function 雷达(属性) {
-    const 轴 = ['体魄', '敏捷', '学识', '洞察', '意志', '魅力'];
-    const 值 = 轴.map(function (k) {
-      const v = Number(属性 && 属性[k]);
-      return isFinite(v) ? v : 0;
-    });
-    const C = 120, R = 72;
-    const 线 = '#c8c3b1', 深线 = '#aca391', 主 = '#8c5a2b', 字 = '#756342';
-    function 点(i, v) {
-      const a = (-90 + i * 60) * Math.PI / 180;
-      const r = R * Math.max(0, Math.min(100, v)) / 100;
-      return [C + Math.cos(a) * r, C + Math.sin(a) * r];
+  const 状态 = {
+    开: false,
+    页: 读记忆页() || '玩家',
+    主题: 读主题(),
+    骰子: 骰子已开(),
+    滚: 0,
+    地图视图: '迷宫',      // 双端默认先看迷宫剖面
+    选中地点: null,
+    手机玩家页: '状态',    // 状态 / 装备技能 / 里程碑
+    手机世界页: '地图',    // 地图 / 编年 / 告示
+    手机料理页: '灶台',    // 灶台 / 图鉴
+    灶台主材: '',
+    灶台辅材: '无',
+    灶台做法: 交互.做法清单[0] || '煮',
+  };
+
+  function 应用主题(t, 通知) {
+    状态.主题 = t === 'dark' ? 'dark' : 'light';
+    root.setAttribute('data-theme', 状态.主题);
+    if (主题钮) {
+      清空(主题钮);
+      主题钮.appendChild(静态图标(状态.主题 === 'dark' ? '日' : '夜'));
+      主题钮.title = 状态.主题 === 'dark' ? '切换日间' : '切换夜间';
+      主题钮.setAttribute('aria-label', 主题钮.title);
     }
-    let svg = '<svg width="240" height="240" viewBox="0 0 240 240" role="img" '
-      + 'aria-label="六维属性图" style="display:block;width:100%;max-width:260px;height:auto">';
-
-    [20, 40, 60, 80, 100].forEach(function (lv) {
-      const pts = 轴.map(function (_, i) {
-        const q = 点(i, lv);
-        return q[0].toFixed(1) + ',' + q[1].toFixed(1);
-      }).join(' ');
-      svg += '<polygon points="' + pts + '" fill="none" stroke="'
-        + (lv === 100 ? 深线 : 线) + '" stroke-width="1"/>';
-    });
-
-    轴.forEach(function (_, i) {
-      const q = 点(i, 100);
-      svg += '<line x1="' + C + '" y1="' + C + '" x2="' + q[0].toFixed(1)
-        + '" y2="' + q[1].toFixed(1) + '" stroke="' + 线 + '" stroke-width="1"/>';
-    });
-
-    const poly = 值.map(function (v, i) {
-      const q = 点(i, v);
-      return q[0].toFixed(1) + ',' + q[1].toFixed(1);
-    }).join(' ');
-    svg += '<polygon points="' + poly + '" fill="rgba(140,90,43,0.16)" stroke="' + 主
-      + '" stroke-width="1.6" stroke-linejoin="round"/>';
-
-    值.forEach(function (v, i) {
-      const q = 点(i, v);
-      svg += '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1)
-        + '" r="2.6" fill="' + 主 + '"/>';
-    });
-
-    轴.forEach(function (k, i) {
-      const a = (-90 + i * 60) * Math.PI / 180;
-      const x = C + Math.cos(a) * (R + 22);
-      const y = C + Math.sin(a) * (R + 22);
-      const anchor = Math.abs(Math.cos(a)) < 0.2 ? 'middle' : (Math.cos(a) > 0 ? 'start' : 'end');
-      svg += '<text x="' + x.toFixed(1) + '" y="' + (y + 3).toFixed(1) + '" text-anchor="' + anchor
-        + '" font-size="10" font-family="serif" fill="' + 字 + '">' + k
-        + ' <tspan font-weight="600" fill="#352722">' + 值[i] + '</tspan></text>';
-    });
-
-    svg += '</svg>';
-    const wrap = 元素('div', 'dmk-radar');
-    wrap.innerHTML = svg;
-    return wrap;
+    if (通知) {
+      存主题(状态.主题);
+      try { win.dispatchEvent(new (win.Event || Event)('mz-theme-change')); } catch (e) { /* 忽略 */ }
+    }
   }
 
-  /* 胶囊 */
-  const 胶囊 = 元素('button', null, '🍲');
+  /* 悬浮球 */
+  const 胶囊 = 元素('button', null);
   胶囊.id = 胶囊ID;
   胶囊.title = '打开迷宫饭面板';
   胶囊.setAttribute('aria-label', '打开迷宫饭面板');
+  胶囊.appendChild(静态图标('锅'));
   root.appendChild(胶囊);
 
-  /* 抽屉 */
+  /* 幕布 + 水印 + 舞台 */
   const scrim = 元素('div', 'dmk-scrim');
-  const 抽屉节点 = 元素('div', 'dmk-drawer');
-  抽屉节点.setAttribute('role', 'dialog');
-  抽屉节点.setAttribute('aria-modal', 'true');
-  抽屉节点.setAttribute('aria-label', '迷宫饭');
+  const 水印 = 元素('div', 'dmk-wm', 状态.页);
+  const 抽屉 = 元素('div', 'dmk-drawer');
+  抽屉.setAttribute('role', 'dialog');
+  抽屉.setAttribute('aria-modal', 'true');
+  抽屉.setAttribute('aria-label', '迷宫饭');
   root.appendChild(scrim);
-  root.appendChild(抽屉节点);
+  root.appendChild(水印);
+  root.appendChild(抽屉);
 
-  const hd = 元素('div', 'dmk-hd');
-  const hd1 = 元素('div', 'dmk-hd1');
-  const hdTitle = 元素('div', 'dmk-hd-title');
-  hdTitle.appendChild(元素('h1', null, '迷宫饭 · 冒险图鉴'));
-  const meta = 元素('div', 'dmk-hd-meta');
-  const epigraph = 元素('div', 'dmk-epigraph');
-  const gear = 元素('button', 'dmk-gear', '⚙');
-  gear.title = '设置';
-  gear.setAttribute('aria-label', '设置');
-  const close = 元素('button', 'dmk-close', '×');
-  close.title = '关闭';
-  close.setAttribute('aria-label', '关闭图鉴');
-  hd1.appendChild(hdTitle);
-  hd1.appendChild(gear);
-  hd1.appendChild(close);
-  const meters = 元素('div', 'dmk-meters');
-  hd.appendChild(hd1);
-  hd.appendChild(meta);
-  hd.appendChild(epigraph);
-  hd.appendChild(meters);
-
+  /* 顶栏（无标题：5 导航 + 日/夜 + 齿轮 + 关闭） */
+  const top = 元素('div', 'dmk-top');
   const tabs = 元素('div', 'dmk-tabs');
   tabs.setAttribute('role', 'tablist');
-  const subs = 元素('div', 'dmk-subs');
+  const tools = 元素('div', 'dmk-tools');
+  const 主题钮 = 元素('button', 'dmk-ico');
+  const gear = 元素('button', 'dmk-gear');
+  gear.title = '设置';
+  gear.setAttribute('aria-label', '设置');
+  gear.appendChild(静态图标('齿轮'));
+  const close = 元素('button', 'dmk-close');
+  close.title = '关闭';
+  close.setAttribute('aria-label', '关闭面板');
+  close.appendChild(静态图标('关'));
+  tools.appendChild(主题钮);
+  tools.appendChild(gear);
+  tools.appendChild(close);
+  top.appendChild(tabs);
+  top.appendChild(tools);
+
+  /* GM 锐评（始终展开、不折叠；空则隐藏） */
+  const gmBar = 元素('div', 'dmk-gm');
+  gmBar.appendChild(元素('b', null, 'GM'));
+  const gmText = 元素('span');
+  gmBar.appendChild(gmText);
+
   const body = 元素('div', 'dmk-body');
-
-  const ft = 元素('div', 'dmk-ft');
-  ft.appendChild(元素('span', null, '迷宫饭 · 图鉴'));
-  ft.appendChild(元素('span', null, 'v0.2'));
-  抽屉节点.appendChild(hd);
-  抽屉节点.appendChild(tabs);
-  抽屉节点.appendChild(subs);
-  抽屉节点.appendChild(body);
-  抽屉节点.appendChild(ft);
-
+  抽屉.appendChild(top);
+  抽屉.appendChild(gmBar);
+  抽屉.appendChild(body);
   doc.body.appendChild(root);
 
-  const 状态 = {
-    开: false, 页: 读记忆页() || '玩家', 子: {}, 滚: 0, 骰子: 骰子已开(),
-    地图视图: '世界', 灶台主材: '', 灶台辅材: '', 灶台做法: '',
-  };
-  页面表.forEach(function (p) { if (p.子) 状态.子[p.键] = p.子[0]; });
+  应用主题(状态.主题, false);
 
-  /* ---- 胶囊拖动（尺寸 44×44，随视口夹取） ---- */
-  const 胶囊尺寸 = 44;
-  const 胶囊半 = 胶囊尺寸 / 2;
-  const 留边 = 6;
-  let 缩放计时 = null;
-  let 缩放处理 = null;
+  主题钮.addEventListener('click', function () {
+    应用主题(状态.主题 === 'dark' ? 'light' : 'dark', true);
+    if (设置层) 刷新设置主题字();
+  });
+
+  /* ---- 胶囊拖动（44×44 + resize 夹取） ---- */
+  const 尺寸 = 44, 半 = 22, 留边 = 6;
+  let 缩放计时 = null, 缩放处理 = null;
   (function () {
     const 位 = 读位置();
     const 夹取 = function (l, t) {
       const W = win.innerWidth || 1280, H = win.innerHeight || 800;
-      return {
-        l: Math.max(留边, Math.min(W - 胶囊尺寸 - 留边, l)),
-        t: Math.max(留边, Math.min(H - 胶囊尺寸 - 留边, t)),
-      };
+      return { l: Math.max(留边, Math.min(W - 尺寸 - 留边, l)), t: Math.max(留边, Math.min(H - 尺寸 - 留边, t)) };
     };
     const 摆放 = function () {
       const W = win.innerWidth || 1280, H = win.innerHeight || 800;
-      const p = 夹取(位.x * W - 胶囊半, 位.y * H - 胶囊半);
+      const p = 夹取(位.x * W - 半, 位.y * H - 半);
       胶囊.style.left = p.l + 'px';
       胶囊.style.top = p.t + 'px';
     };
     摆放();
-    缩放处理 = function () {
-      clearTimeout(缩放计时);
-      缩放计时 = setTimeout(摆放, 120);
-    };
-    try { win.addEventListener('resize', 缩放处理); } catch (err) { /* 忽略 */ }
+    缩放处理 = function () { clearTimeout(缩放计时); 缩放计时 = setTimeout(摆放, 120); };
+    try { win.addEventListener('resize', 缩放处理); } catch (e) { /* 忽略 */ }
     let 拖 = null;
     胶囊.addEventListener('pointerdown', function (e) {
       拖 = { x: e.clientX, y: e.clientY, l: parseFloat(胶囊.style.left) || 0, t: parseFloat(胶囊.style.top) || 0, moved: false };
@@ -479,8 +577,8 @@ export function 挂载() {
         const p = 夹取(parseFloat(胶囊.style.left) || 0, parseFloat(胶囊.style.top) || 0);
         胶囊.style.left = p.l + 'px';
         胶囊.style.top = p.t + 'px';
-        位.x = (p.l + 胶囊半) / W;
-        位.y = (p.t + 胶囊半) / H;
+        位.x = (p.l + 半) / W;
+        位.y = (p.t + 半) / H;
         存位置(位);
       } else {
         开合(!状态.开);
@@ -495,19 +593,26 @@ export function 挂载() {
 
   function 开合(开) {
     状态.开 = 开;
-    抽屉节点.classList.toggle('dmk-on', 开);
+    抽屉.classList.toggle('dmk-on', 开);
     scrim.classList.toggle('dmk-on', 开);
+    水印.classList.toggle('dmk-on', 开);
     if (开) {
       try { win.dispatchEvent(new (win.Event || Event)('mz-jsz-close')); } catch (e) { /* 忽略 */ }
       渲染();
-      try { 抽屉节点.setAttribute('tabindex', '-1'); 抽屉节点.focus(); } catch (e) { /* 忽略 */ }
+      try { 抽屉.setAttribute('tabindex', '-1'); 抽屉.focus(); } catch (e) { /* 忽略 */ }
     } else {
+      关设置();
       状态.滚 = body.scrollTop || 0;
     }
   }
 
-  const 互斥关闭 = function () { if (状态.开) 开合(false); };
-  try { win.addEventListener('mz-shell-close', 互斥关闭); } catch (e) { /* 忽略 */ }
+  const 互斥关 = function () { if (状态.开) 开合(false); };
+  const 同步主题 = function () {
+    const t = 读主题();
+    if (t !== 状态.主题) 应用主题(t, false);
+  };
+  try { win.addEventListener('mz-shell-close', 互斥关); } catch (e) { /* 忽略 */ }
+  try { win.addEventListener('mz-theme-change', 同步主题); } catch (e) { /* 忽略 */ }
 
   scrim.addEventListener('click', function () { 开合(false); });
   close.addEventListener('click', function () { 开合(false); });
@@ -515,232 +620,455 @@ export function 挂载() {
     if (e.key === 'Escape' && 状态.开) { e.stopPropagation(); 开合(false); }
   });
 
-  /* ---- 顶部数值 ---- */
-  function 渲染头部(s) {
-    meta.textContent = 格式化时刻(s.世界.时刻) + '　' + 格式化位置(s.世界)
-      + (s.世界.天气 ? '　·　' + s.世界.天气 : '');
-    epigraph.textContent = s.GM锐评 || '';
-    清空(meters);
-    const 血 = s.玩家.生命;
-    meters.appendChild(条('HP', 血.当前HP, 血.最大HP, 'dmk-hp'));
-    if (血.最大MP > 0) meters.appendChild(条('MP', 血.当前MP, 血.最大MP, 'dmk-mp'));
-    meters.appendChild(条('饱食', s.饱食度, 100, ''));
-    meters.appendChild(条('士气', s.士气, 100, ''));
+  /* ---- 辅助构建 ---- */
+  function 标头(文字, 小字, 色) {
+    const rh = 元素('div', 'dmk-rh');
+    const h = 元素('h3', 色 ? 'is-' + 色 : '', 文字);
+    rh.appendChild(h);
+    if (小字 !== undefined && 小字 !== null && 小字 !== '') rh.appendChild(元素('small', null, 小字));
+    return rh;
   }
 
-  function 条(名, 当前, 最大, 类) {
-    const box = 元素('div', 'dmk-meter');
-    const lab = 元素('div', 'lab');
-    lab.appendChild(元素('span', null, 名));
-    lab.appendChild(元素('span', null, Math.max(0, Math.round(当前)) + '/' + Math.max(0, Math.round(最大))));
-    const bar = 元素('div', 'dmk-bar ' + (类 || ''));
-    const fill = 元素('i');
-    const pct = 最大 > 0 ? Math.max(0, Math.min(100, 当前 / 最大 * 100)) : 0;
-    fill.style.width = pct + '%';
-    bar.appendChild(fill);
-    box.appendChild(lab);
-    box.appendChild(bar);
-    return box;
+  function 行(键, 值, 值类) {
+    const r = 元素('div', 'dmk-row');
+    if (键 !== null && 键 !== undefined) r.appendChild(元素('span', 'k', 键));
+    r.appendChild(元素('span', 值类 || 'v', 值 === '' || 值 === null || 值 === undefined ? '—' : 值));
+    return r;
   }
 
-  /* ---- 页签 ---- */
+  function 手机切页栏(项表, 当前, 回调) {
+    const bar = 元素('div', 'dmk-mtabs');
+    项表.forEach(function (x) {
+      const b = 元素('button', 'dmk-mtab', x);
+      b.setAttribute('aria-selected', String(当前 === x));
+      b.addEventListener('click', function () { 回调(x); });
+      bar.appendChild(b);
+    });
+    return bar;
+  }
+
+  function 雷达(属性) {
+    const 轴 = ['体魄', '敏捷', '学识', '洞察', '意志', '魅力'];
+    const 值 = 轴.map(function (k) {
+      const v = Number(属性 && 属性[k]);
+      return isFinite(v) ? v : 0;
+    });
+    const C = 120, R = 70;
+    function 点(i, v) {
+      const a = (-90 + i * 60) * Math.PI / 180;
+      const r = R * Math.max(0, Math.min(100, v)) / 100;
+      return [C + Math.cos(a) * r, C + Math.sin(a) * r];
+    }
+    let svg = '<svg viewBox="-14 0 268 240" role="img" aria-label="六维属性图">';
+    [25, 50, 75, 100].forEach(function (lv) {
+      const pts = 轴.map(function (_, i) { const q = 点(i, lv); return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ');
+      svg += '<polygon points="' + pts + '" fill="none" stroke="var(' + (lv === 100 ? '--hairline-strong' : '--hairline') + ')" stroke-width="1"/>';
+    });
+    轴.forEach(function (_, i) {
+      const q = 点(i, 100);
+      svg += '<line x1="' + C + '" y1="' + C + '" x2="' + q[0].toFixed(1) + '" y2="' + q[1].toFixed(1) + '" stroke="var(--hairline)" stroke-width="1"/>';
+    });
+    const poly = 值.map(function (v, i) { const q = 点(i, v); return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ');
+    svg += '<polygon points="' + poly + '" fill="rgba(207,31,60,.18)" stroke="var(--crimson)" stroke-width="2"/>';
+    值.forEach(function (v, i) {
+      const q = 点(i, v);
+      svg += '<rect x="' + (q[0] - 3).toFixed(1) + '" y="' + (q[1] - 3).toFixed(1) + '" width="6" height="6" transform="rotate(45 ' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) + ')" fill="var(--crimson)" stroke="var(--slip)" stroke-width="1"/>';
+    });
+    轴.forEach(function (k, i) {
+      const a = (-90 + i * 60) * Math.PI / 180;
+      const x = C + Math.cos(a) * (R + 25), y = C + Math.sin(a) * (R + 25);
+      const anchor = Math.abs(Math.cos(a)) < 0.2 ? 'middle' : (Math.cos(a) > 0 ? 'start' : 'end');
+      svg += '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="' + anchor
+        + '" font-size="11.5" font-weight="600" fill="var(--ink-2)">' + k
+        + ' <tspan font-weight="700" fill="var(--ink)">' + 值[i] + '</tspan></text>';
+    });
+    svg += '</svg>';
+    const wrap = 元素('div', 'dmk-radar');
+    wrap.innerHTML = svg;
+    return wrap;
+  }
+
+  function 数值行(名, 当前, 最大, 类, 预警) {
+    const row = 元素('div', 'dmk-vt ' + (类 || ''));
+    const lb = 元素('span', 'lb', 名);
+    if (预警) lb.appendChild(元素('em', 'w', '低'));
+    const tr = 元素('span', 'tr');
+    const fi = 元素('i');
+    fi.style.width = (最大 > 0 ? Math.max(0, Math.min(100, 当前 / 最大 * 100)) : 0) + '%';
+    tr.appendChild(fi);
+    const num = 元素('span', 'n', Math.max(0, Math.round(当前)) + '/' + Math.max(0, Math.round(最大)));
+    row.appendChild(lb);
+    row.appendChild(tr);
+    row.appendChild(num);
+    return row;
+  }
+
   function 渲染页签() {
     清空(tabs);
-    页面表.forEach(function (p) {
-      const b = 元素('button', 'dmk-tab', p.键);
+    主页表.forEach(function (p) {
+      const b = 元素('button', 'dmk-tab', p);
       b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', String(状态.页 === p.键));
+      b.setAttribute('aria-selected', String(状态.页 === p));
       b.addEventListener('click', function () {
-        状态.页 = p.键;
-        存记忆页(p.键);
+        状态.页 = p;
+        存记忆页(p);
+        body.scrollTop = 0;
         渲染();
       });
       tabs.appendChild(b);
     });
+    水印.textContent = 状态.页;
   }
 
-  function 渲染子页签(当前页) {
-    清空(subs);
-    if (!当前页.子) { subs.style.display = 'none'; return; }
-    subs.style.display = 'flex';
-    当前页.子.forEach(function (名) {
-      const b = 元素('button', 'dmk-sub', 名);
-      b.setAttribute('aria-selected', String(状态.子[当前页.键] === 名));
-      b.addEventListener('click', function () {
-        状态.子[当前页.键] = 名;
-        渲染();
-      });
-      subs.appendChild(b);
-    });
-  }
-
-  /* ---- 页面 ---- */
   function 渲染() {
     const s = 交互.读();
-    渲染头部(s);
     渲染页签();
-    const 当前 = 页面表.filter(function (p) { return p.键 === 状态.页; })[0] || 页面表[0];
-    渲染子页签(当前);
+    if (s.GM锐评) {
+      gmBar.style.display = 'flex';
+      gmText.textContent = s.GM锐评;
+    } else {
+      gmBar.style.display = 'none';
+      gmText.textContent = '';
+    }
     const 滚 = body.scrollTop || 0;
     清空(body);
     if (!s.就绪) {
-      const d = 元素('div', 'dmk-empty', '变量还没初始化。先确认 MVU 与 [initvar] 世界书条目就位。');
-      body.appendChild(d);
+      body.appendChild(元素('div', 'dmk-empty', '变量还没初始化。先确认 MVU 与 [initvar] 世界书条目就位。'));
       return;
     }
-    页(当前.键, 状态.子[当前.键], s);
+    if (状态.页 === '玩家') 页玩家(s);
+    else if (状态.页 === '背包') 页背包(s);
+    else if (状态.页 === '世界') 页世界(s);
+    else if (状态.页 === '关系') 页关系(s);
+    else 页料理(s);
     body.scrollTop = Math.max(滚, 状态.滚);
     状态.滚 = 0;
   }
 
-  function 页(键, 子, s) {
-    if (键 === '玩家') return 子 === '装备技能' ? 页装备技能(s) : 子 === '背包' ? 页背包(s) : 子 === '委托' ? 页委托(s) : 页角色状态(s);
-    if (键 === '世界') return 子 === '编年' ? 页编年(s) : 页地图(s);
-    if (键 === '里程碑') return 页里程碑(s);
-    if (键 === '传闻') return 页传闻(s);
-    if (键 === '关系') return 页关系(s);
-    return 页料理(子, s);
-  }
-
-  function 节(标题) {
-    const sec = 元素('div', 'dmk-sec');
-    if (标题) sec.appendChild(元素('h3', null, 标题));
-    return sec;
-  }
-
-  function 行(键, 值) {
-    const r = 元素('div', 'dmk-row');
-    r.appendChild(元素('div', 'k', 键));
-    r.appendChild(元素('div', 'v', 值 === '' || 值 === null || 值 === undefined ? '—' : 值));
-    return r;
-  }
-
-  function 页角色状态(s) {
+  /* ---- 1. 玩家 ---- */
+  function 页玩家(s) {
     const p = s.玩家;
-    const a = 节('身份');
-    a.appendChild(行('种族', p.身份.种族));
-    a.appendChild(行('年龄', p.身份.年龄 || '—'));
-    a.appendChild(行('战斗职业', p.身份.战斗职业));
-    a.appendChild(行('生活职业', p.身份.生活职业));
-    if (p.身份.副业) a.appendChild(行('副业', p.身份.副业));
-    body.appendChild(a);
+    const 血 = p.生命;
+    body.appendChild(手机切页栏(['状态', '装备·技能', '里程碑'], 状态.手机玩家页, function (x) {
+      状态.手机玩家页 = x; body.scrollTop = 0; 渲染();
+    }));
 
-    const b = 节('六维');
-    b.appendChild(雷达(p.属性));
-    const g = 元素('div', 'dmk-grid');
-    Object.keys(p.属性).forEach(function (k) {
-      const c = 元素('div', 'dmk-cell');
-      c.appendChild(元素('div', 'n', k));
-      c.appendChild(元素('div', 'q', p.属性[k]));
-      g.appendChild(c);
-    });
-    b.appendChild(g);
-    body.appendChild(b);
+    const 格 = 元素('div', 'dmk-pl');
 
-    const c = 节('异常');
+    // 左：档案 + 数值 + 异常（桌面在一起；手机异常排在星盘下面）
+    const 左 = 元素('div', 'dmk-zone dmk-pl-id' + (状态.手机玩家页 !== '状态' ? ' dmk-hide-m' : ''));
+    左.appendChild(标头('档案', 格式化时刻(s.世界.时刻)));
+    左.appendChild(行('种族', p.身份.种族 + (p.身份.年龄 ? ' · ' + p.身份.年龄 + ' 岁' : '')));
+    左.appendChild(行('战斗', p.身份.战斗职业));
+    左.appendChild(行('生活', p.身份.生活职业));
+    if (p.身份.副业) 左.appendChild(行('副业', p.身份.副业));
+    左.appendChild(行('金钱', p.金钱 + ' G', 'val'));
+    if (p.欲念) 左.appendChild(行('欲念', p.欲念));
+    左.appendChild(行('位置', 格式化位置(s.世界) + (s.世界.天气 ? ' · ' + s.世界.天气 : '')));
+
+    const vt = 元素('div', 'dmk-vt-list');
+    const hpLow = 血.最大HP > 0 && (血.当前HP / 血.最大HP) < 0.3;
+    vt.appendChild(数值行('HP', 血.当前HP, 血.最大HP, hpLow ? 'low' : 'hp', hpLow));
+    if (血.最大MP > 0) vt.appendChild(数值行('MP', 血.当前MP, 血.最大MP, 'mp', false));
+    vt.appendChild(数值行('饱食', s.饱食度, 100, s.饱食度 < 30 ? 'low' : 'ok', s.饱食度 < 30));
+    vt.appendChild(数值行('士气', s.士气, 100, s.士气 < 30 ? 'low' : 'ok', s.士气 < 30));
+    左.appendChild(vt);
+
+    // 异常块（独立 grid-area：桌面紧贴档案下方，手机位于六维星盘之下）
+    const 异栏 = 元素('div', 'dmk-zone dmk-pl-ail' + (状态.手机玩家页 !== '状态' ? ' dmk-hide-m' : ''));
     const 异 = p.状态.异常 || {};
-    const 名 = Object.keys(异);
-    if (p.状态.体虚) 名.unshift('体虚');
-    if (!名.length) {
-      c.appendChild(元素('div', 'dmk-empty', '没有异常'));
-    } else {
-      const 排 = 元素('div', 'dmk-chips');
-      名.forEach(function (k) {
+    const 名表 = Object.keys(异);
+    if (p.状态.体虚) 名表.unshift('体虚');
+    异栏.appendChild(标头('状态异常', Object.keys(异).length + ' / 8' + (p.状态.体虚 ? ' · 含体虚' : '')));
+    const 异区 = 元素('div', 'dmk-chips');
+    if (名表.length) {
+      名表.forEach(function (k) {
         const v = 异[k] || {};
-        const chip = 元素('div', 'dmk-chip');
+        const chip = 元素('span', 'dmk-chip');
         chip.setAttribute('data-lv', k === '体虚' ? '0' : String(v.级 || 1));
-        chip.appendChild(元素('span', 'cn', k + (v.级 > 1 && k !== '体虚' ? ' · ' + v.级 + ' 级' : '')));
+        chip.appendChild(元素('b', null, k + (k !== '体虚' && v.级 > 1 ? '·' + v.级 + '级' : '')));
         if (v.部位) chip.appendChild(元素('span', 'cp', v.部位));
         if (v.剩余) chip.appendChild(元素('span', 'cr', v.剩余));
-        排.appendChild(chip);
+        异区.appendChild(chip);
       });
-      c.appendChild(排);
-    }
-    c.appendChild(行('金钱', p.金钱 + ' G'));
-    c.appendChild(行('欲念', p.欲念));
-    body.appendChild(c);
-
-    if (s.GM锐评) {
-      const d = 节('GM 锐评');
-      const r = 元素('div', 'dmk-row');
-      r.appendChild(元素('div', 'v', s.GM锐评));
-      d.appendChild(r);
-      body.appendChild(d);
-    }
-  }
-
-  function 页装备技能(s) {
-    const a = 节('装备');
-    const 槽 = s.玩家.装备;
-    ['武器', '防具', '饰品'].forEach(function (k) {
-      const v = 槽[k];
-      const 存在 = v && s.玩家.背包[v];
-      a.appendChild(行(k, 存在 ? v + (存在.品质 ? '（' + 存在.品质 + '）' : '') : (v || '空')));
-    });
-    body.appendChild(a);
-
-    const b = 节('技能');
-    if (!s.玩家.技能.length) {
-      b.appendChild(元素('div', 'dmk-empty', '还没有技能'));
     } else {
-      s.玩家.技能.forEach(function (sk) {
+      异区.appendChild(元素('span', 'dmk-empty', '没有异常'));
+    }
+    异栏.appendChild(异区);
+
+    // 中：六维星盘
+    const 中 = 元素('section', 'dmk-slip dmk-pl-stats' + (状态.手机玩家页 !== '状态' ? ' dmk-hide-m' : ''));
+    中.appendChild(标头('六维星盘', '', 'red'));
+    中.appendChild(雷达(p.属性));
+    const g6 = 元素('div', 'dmk-grid');
+    Object.keys(p.属性).forEach(function (k) {
+      const c = 元素('div', 'dmk-cell');
+      c.appendChild(元素('span', 'n', k));
+      c.appendChild(元素('b', 'q', p.属性[k]));
+      g6.appendChild(c);
+    });
+    中.appendChild(g6);
+
+    // 右：装备 + 技能 + 里程碑
+    const 右 = 元素('div', 'dmk-pl-right');
+    const 装区 = 元素('div', 'dmk-zone' + (状态.手机玩家页 !== '装备·技能' ? ' dmk-hide-m' : ''));
+    装区.appendChild(标头('装备', '', 'teal'));
+    ['武器', '防具', '饰品'].forEach(function (k) {
+      const v = p.装备[k];
+      const item = v && p.背包[v];
+      const r = 元素('div', 'dmk-row');
+      r.appendChild(元素('span', 'k', k));
+      r.appendChild(元素('span', 'v', v || '空'));
+      if (item && item.品质) r.appendChild(元素('span', 'dmk-tag', item.品质));
+      装区.appendChild(r);
+    });
+
+    const 技区 = 元素('div', 'dmk-zone' + (状态.手机玩家页 !== '装备·技能' ? ' dmk-hide-m' : ''));
+    技区.appendChild(标头('技能', p.技能.length + ' 项'));
+    if (!p.技能.length) {
+      技区.appendChild(元素('div', 'dmk-empty', '还没有技能'));
+    } else {
+      p.技能.forEach(function (sk) {
         const r = 元素('div', 'dmk-row');
-        r.appendChild(元素('div', 'k', sk.name || '—'));
-        r.appendChild(元素('div', 'v', (sk.value || 0) + (sk.source ? '　· ' + sk.source : '')));
-        b.appendChild(r);
+        r.appendChild(元素('span', 'v', sk.name || '—'));
+        if (sk.source) r.appendChild(元素('span', 'k', sk.source));
+        r.appendChild(元素('span', 'val', '+' + (sk.value || 0)));
+        技区.appendChild(r);
       });
     }
-    body.appendChild(b);
+
+    const 碑表 = s.世界.里程碑 || {};
+    const 达成数 = 里程碑表.filter(function (x) { return 碑表[x[0]] === true; }).length;
+    const 碑区 = 元素('div', 'dmk-zone' + (状态.手机玩家页 !== '里程碑' ? ' dmk-hide-m' : ''));
+    碑区.appendChild(标头('里程碑', 达成数 + ' / ' + 里程碑表.length, 'red'));
+    里程碑表.forEach(function (x) {
+      const 成 = 碑表[x[0]] === true;
+      const r = 元素('div', 'dmk-mile');
+      if (成) r.setAttribute('data-done', '1');
+      r.appendChild(元素('span', 'code', x[0]));
+      r.appendChild(元素('span', 'tx', x[1]));
+      if (成) r.appendChild(元素('span', 'dmk-seal', '达成'));
+      碑区.appendChild(r);
+    });
+
+    右.appendChild(装区);
+    右.appendChild(技区);
+    右.appendChild(碑区);
+
+    格.appendChild(左);
+    格.appendChild(异栏);
+    格.appendChild(中);
+    格.appendChild(右);
+    body.appendChild(格);
   }
 
+  /* ---- 2. 背包（与料理严格分开） ---- */
   function 页背包(s) {
     const 包 = s.玩家.背包;
     const 名 = Object.keys(包);
-    if (!名.length) {
-      body.appendChild(元素('div', 'dmk-empty', '背包是空的'));
-      return;
-    }
-    const 类 = {};
-    名.forEach(function (k) {
-      const it = 包[k] || {};
-      const t = it.type || '杂物';
-      (类[t] = 类[t] || []).push({ 名: k, it: it });
-    });
-    Object.keys(类).forEach(function (t) {
-      const sec = 节(t);
-      类[t].forEach(function (x) {
+    const 格 = 元素('div', 'dmk-bag-grid');
+
+    const 食材名 = 名.filter(function (k) { return 包[k] && 包[k].type === '食材'; });
+    const 其他名 = 名.filter(function (k) { return !(包[k] && 包[k].type === '食材'); });
+
+    const 左 = 元素('section', 'dmk-zone');
+    左.appendChild(标头('行囊物品', 其他名.length + ' 件'));
+    if (!其他名.length) {
+      左.appendChild(元素('div', 'dmk-empty', '没有其他物品'));
+    } else {
+      其他名.forEach(function (k) {
+        const it = 包[k] || {};
         const r = 元素('div', 'dmk-row');
-        r.appendChild(元素('div', 'k', x.名));
-        const v = 元素('div', 'v');
-        v.appendChild(元素('span', null, '×' + (x.it.qty || 0)));
-        if (x.it.品质) v.appendChild(元素('span', 'dmk-tag', x.it.品质));
-        if (x.it.说明) v.appendChild(元素('div', null, x.it.说明));
+        const v = 元素('span', 'v', k);
+        if (it.品质) v.appendChild(元素('span', 'dmk-tag', it.品质));
         r.appendChild(v);
-        sec.appendChild(r);
+        if (it.type) r.appendChild(元素('span', 'k', it.type));
+        r.appendChild(元素('span', 'val', '×' + (it.qty || 0)));
+        左.appendChild(r);
       });
-      body.appendChild(sec);
-    });
-  }
-
-  function 页委托(s) {
-    const 名 = Object.keys(s.委托);
-    if (!名.length) {
-      body.appendChild(元素('div', 'dmk-empty', '没有在进行的委托'));
-      return;
     }
-    名.forEach(function (k) {
-      const it = s.委托[k] || {};
-      const sec = 节(k);
-      sec.appendChild(行('委托人', it.委托人));
-      sec.appendChild(行('目标', it.目标));
-      sec.appendChild(行('报酬', it.报酬));
-      sec.appendChild(行('期限', it.期限));
-      sec.appendChild(行('状态', it.状态));
-      body.appendChild(sec);
-    });
+
+    const 右 = 元素('section', 'dmk-slip');
+    右.appendChild(标头('食材存量', 食材名.length + ' 种', 'teal'));
+    if (!食材名.length) {
+      右.appendChild(元素('div', 'dmk-empty', '背包里没有食材'));
+    } else {
+      食材名.forEach(function (k) {
+        const it = 包[k] || {};
+        const r = 元素('div', 'dmk-row');
+        r.appendChild(元素('span', 'v', k));
+        r.appendChild(元素('span', 'val', '×' + (it.qty || 0)));
+        右.appendChild(r);
+      });
+    }
+    const 金 = 元素('div', 'dmk-row');
+    金.appendChild(元素('span', 'k', '金钱'));
+    金.appendChild(元素('span', 'val', s.玩家.金钱 + ' G'));
+    右.appendChild(金);
+
+    格.appendChild(左);
+    格.appendChild(右);
+    body.appendChild(格);
   }
 
-  /* 头像块：有图用图，没图/加载失败退回首字占位 */
+  /* ---- 3. 世界（默认迷宫剖面；前往与编年/传闻/委托彻底分离） ---- */
+  function 页世界(s) {
+    const isMaze = 状态.地图视图 !== '世界';
+    body.appendChild(手机切页栏(['地图', '编年', '传闻·委托'], 状态.手机世界页, function (x) {
+      状态.手机世界页 = x; body.scrollTop = 0; 渲染();
+    }));
+
+    const 上 = 元素('div', 'dmk-wd-top' + (状态.手机世界页 !== '地图' ? ' dmk-hide-m' : ''));
+    const 图壳 = 元素('div', 'dmk-map-shell');
+    const 图头 = 元素('div', 'dmk-rh');
+    图头.appendChild(元素('h3', '', isMaze ? '迷宫剖面' : '世界地图'));
+    const 切 = 元素('span', 'dmk-maptabs');
+    [['迷宫', '迷宫'], ['世界', '世界']].forEach(function (pair) {
+      const b = 元素('button', 'dmk-sub', pair[1]);
+      b.setAttribute('aria-selected', String(状态.地图视图 === pair[0]));
+      b.addEventListener('click', function () {
+        状态.地图视图 = pair[0];
+        状态.选中地点 = null;
+        渲染();
+      });
+      切.appendChild(b);
+    });
+    图头.appendChild(切);
+    图壳.appendChild(图头);
+
+    const 图 = isMaze ? 地图配置.迷宫 : 地图配置.世界;
+    const wrap = 元素('div', 'dmk-mapwrap' + (isMaze ? ' is-maze' : ''));
+    const img = 元素('img');
+    img.alt = isMaze ? '迷宫剖面' : '世界地图';
+    img.loading = 'eager';
+    const 候选 = [图.路径].concat(图.备用 || []);
+    let 第几张 = 0;
+    img.addEventListener('error', function () {
+      第几张 += 1;
+      if (第几张 < 候选.length) { img.src = 取图地址(候选[第几张]); return; }
+      if (img.parentNode) wrap.removeChild(img);
+      wrap.appendChild(元素('div', 'dmk-diag', '底图加载失败。检查网络或图床上的 world.webp / maze.webp。'));
+    });
+    img.src = 取图地址(候选[0]);
+    wrap.appendChild(img);
+
+    /* 默认选中当前所在点/层 */
+    function 默认选中() {
+      if (状态.选中地点) return 状态.选中地点;
+      if (isMaze) {
+        const hit = 地图配置.迷宫.层带.filter(function (b) { return b.深度 === s.世界.深度; })[0] || 地图配置.迷宫.层带[0];
+        return { 名: hit.名, 说明: '对应深度：' + String(hit.深度), 魔物: hit.魔物 || '' };
+      }
+      const hit = 地图配置.世界.节点.filter(function (n) { return n.id === s.世界.位置.大区域; })[0] || 地图配置.世界.节点[0];
+      return { 名: hit.id, 说明: hit.注 || '', 魔物: '' };
+    }
+
+    const 详情 = 元素('aside', 'dmk-slip dmk-detail');
+    function 刷详情(info) {
+      清空(详情);
+      详情.appendChild(标头(info.名, '当前：' + (isMaze ? (深度名[s.世界.深度] || '地面') : (s.世界.位置.大区域 || '未定')), 'red'));
+      详情.appendChild(元素('p', null, info.说明 || ''));
+      if (info.魔物) 详情.appendChild(元素('div', 'mob', '关键魔物：' + info.魔物));
+      const 去 = 元素('button', 'dmk-btn', '前往此处 →');
+      去.setAttribute('aria-label', '把前往' + info.名 + '填进输入框');
+      交互.可点按(去, function () {
+        if (!交互.防重复('前往:' + info.名, 800)) return;
+        交互.写入输入框(交互.前往输入(info.名), { 提示: '已把「前往' + info.名 + '」填进输入框，检查后按发送' });
+      });
+      详情.appendChild(去);
+    }
+
+    if (isMaze) {
+      地图配置.迷宫.层带.forEach(function (band) {
+        const btn = 元素('button', 'dmk-band' + (band.深度 === s.世界.深度 ? ' dmk-here' : ''));
+        btn.style.top = band.y0 + '%';
+        btn.style.height = (band.y1 - band.y0) + '%';
+        btn.setAttribute('aria-label', band.名);
+        btn.appendChild(元素('span', null, band.名));
+        交互.可点按(btn, function () {
+          状态.选中地点 = { 名: band.名, 说明: '对应深度：' + String(band.深度), 魔物: band.魔物 || '' };
+          刷详情(状态.选中地点);
+        });
+        wrap.appendChild(btn);
+      });
+    } else {
+      地图配置.世界.节点.forEach(function (n) {
+        const dot = 元素('button', 'dmk-node' + (n.id === s.世界.位置.大区域 ? ' dmk-here' : ''));
+        dot.style.left = n.x + '%';
+        dot.style.top = n.y + '%';
+        dot.title = n.id;
+        dot.setAttribute('aria-label', n.id);
+        交互.可点按(dot, function () {
+          状态.选中地点 = { 名: n.id, 说明: n.注 || '', 魔物: '' };
+          刷详情(状态.选中地点);
+        });
+        wrap.appendChild(dot);
+      });
+    }
+
+    刷详情(默认选中());
+    图壳.appendChild(wrap);
+    上.appendChild(图壳);
+    上.appendChild(详情);
+    body.appendChild(上);
+
+    /* 下部独立三栏：世界编年 / 传闻 / 委托 */
+    const 下 = 元素('div', 'dmk-wd-info' + (状态.手机世界页 === '地图' ? ' dmk-hide-m' : ''));
+
+    const w = s.世界;
+    const 编 = 元素('section', 'dmk-zone' + (状态.手机世界页 !== '编年' ? ' dmk-hide-m' : ''));
+    编.appendChild(标头('世界编年', '成长度 ' + w.成长度 + ' / 5', 'teal'));
+    编.appendChild(行('迷宫之主', w.迷宫之主));
+    编.appendChild(行('君主', w.君主));
+    编.appendChild(行('营地', w.营地));
+    const 已发 = Object.keys(w.节点).filter(function (k) { return w.节点[k] && w.节点[k].状态 !== '未触及'; });
+    if (!已发.length) {
+      编.appendChild(元素('div', 'dmk-empty', '还没有偏离开局的节点。'));
+    } else {
+      已发.forEach(function (k) {
+        const it = w.节点[k];
+        const 状态字 = it.状态 === true ? '已发生' : it.状态 === false ? '未发生' : it.状态 === 'changed' ? '走法不同' : '未触及';
+        编.appendChild(行(k, 状态字 + (it.路径 ? ' · ' + it.路径 : '')));
+      });
+    }
+    const 账名 = Object.keys(w.账本 || {});
+    账名.forEach(function (k) {
+      const it = w.账本[k] || {};
+      编.appendChild(行(k, (it.连锁 || '') + (it.涉及节点 && it.涉及节点.length ? ' [' + it.涉及节点.join(' ') + ']' : '')));
+    });
+
+    const 闻 = 元素('section', 'dmk-zone' + (状态.手机世界页 !== '传闻·委托' ? ' dmk-hide-m' : ''));
+    const 闻列 = (w.传闻 || []).filter(Boolean);
+    闻.appendChild(标头('传闻', 闻列.length + ' / 4'));
+    if (!闻列.length) 闻.appendChild(元素('div', 'dmk-empty', '今天没有新的传闻。'));
+    else 闻列.forEach(function (t) { 闻.appendChild(元素('div', 'dmk-quote', t)); });
+
+    const 委 = 元素('section', 'dmk-zone' + (状态.手机世界页 !== '传闻·委托' ? ' dmk-hide-m' : ''));
+    const 委名 = Object.keys(s.委托 || {});
+    委.appendChild(标头('委托', 委名.length + ' 项', 'red'));
+    if (!委名.length) {
+      委.appendChild(元素('div', 'dmk-empty', '没有在进行的委托。'));
+    } else {
+      委名.forEach(function (k) {
+        const it = s.委托[k] || {};
+        const card = 元素('div', 'dmk-quest');
+        const t = 元素('div', 't');
+        t.appendChild(元素('span', null, k));
+        if (it.状态) t.appendChild(元素('span', it.状态 === '进行中' ? 'dmk-seal' : 'dmk-tag', it.状态));
+        const parts = [it.委托人, it.目标, it.报酬, it.期限].filter(Boolean);
+        card.appendChild(t);
+        if (parts.length) card.appendChild(元素('div', 's', parts.join(' · ')));
+        委.appendChild(card);
+      });
+    }
+
+    下.appendChild(编);
+    下.appendChild(闻);
+    下.appendChild(委);
+    body.appendChild(下);
+  }
+
+  /* ---- 4. 关系（保持原名，不塞委托） ---- */
   function 头像块(名) {
     const 址 = 头像地址(名);
     if (!址) return 元素('div', 'dmk-avatar', String(名).slice(0, 1));
@@ -748,350 +1076,228 @@ export function 挂载() {
     const img = 元素('img');
     img.alt = 名;
     img.loading = 'lazy';
-    img.addEventListener('error', function () {
-      d.textContent = String(名).slice(0, 1);
-    });
+    img.addEventListener('error', function () { d.textContent = String(名).slice(0, 1); });
     img.src = 址;
     d.appendChild(img);
     return d;
   }
 
   function 页关系(s) {
-    const 在场 = Object.keys(s.在场);
+    const 在场 = Object.keys(s.在场 || {});
     if (在场.length) {
-      const sec = 节('此刻在场');
+      const sec = 元素('section', 'dmk-rel-sec');
+      sec.appendChild(标头('此刻在场', 在场.length + ' 人', 'red'));
+      const g = 元素('div', 'dmk-rel-grid');
       在场.forEach(function (k) {
         const it = s.在场[k] || {};
-        const w = 元素('div', 'dmk-who');
+        const pInfo = (s.人物 || {})[k];
+        const w = 元素('div', 'dmk-who is-here');
         w.appendChild(头像块(k));
         const info = 元素('div', 'info');
         const nm = 元素('div', 'nm');
         nm.appendChild(元素('span', null, k));
+        if (pInfo) {
+          const score = Number(pInfo.好感 || 0);
+          nm.appendChild(元素('span', 'aff' + (score < 0 ? ' neg' : ''), (score >= 0 ? '+' : '') + score + (pInfo.同行 ? ' · 同行' : '')));
+        }
         info.appendChild(nm);
         if (it.此刻状态) info.appendChild(元素('div', 'rel', it.此刻状态));
         if (it.心声) info.appendChild(元素('div', 'rel', '「' + it.心声 + '」'));
         w.appendChild(info);
-        sec.appendChild(w);
+        g.appendChild(w);
       });
+      sec.appendChild(g);
       body.appendChild(sec);
     }
 
-    const 名 = Object.keys(s.人物);
-    const sec = 节('已结识 · ' + 名.length + ' 人');
+    const 名 = Object.keys(s.人物 || {});
+    const sec = 元素('section', 'dmk-rel-sec');
+    sec.appendChild(标头('已结识', 名.length + ' 人', 'teal'));
     if (!名.length) {
       sec.appendChild(元素('div', 'dmk-empty', '还没认识谁'));
     } else {
+      const g = 元素('div', 'dmk-rel-grid');
       名.sort(function (a, b) { return (s.人物[b].好感 || 0) - (s.人物[a].好感 || 0); }).forEach(function (k) {
         const it = s.人物[k] || {};
+        const score = Number(it.好感 || 0);
         const w = 元素('div', 'dmk-who');
         w.appendChild(头像块(k));
         const info = 元素('div', 'info');
         const nm = 元素('div', 'nm');
         nm.appendChild(元素('span', null, k));
-        nm.appendChild(元素('small', null, (it.好感 >= 0 ? '+' : '') + (it.好感 || 0) + (it.同行 ? ' · 同行' : '')));
+        nm.appendChild(元素('span', 'aff' + (score < 0 ? ' neg' : ''), (score >= 0 ? '+' : '') + score + (it.同行 ? ' · 同行' : '')));
         info.appendChild(nm);
         if (it.身份) info.appendChild(元素('div', 'rel', it.身份));
         if (it.关系) info.appendChild(元素('div', 'rel', it.关系));
         if (it.欲念) info.appendChild(元素('div', 'rel', '欲念：' + it.欲念));
         w.appendChild(info);
-        sec.appendChild(w);
+        g.appendChild(w);
       });
+      sec.appendChild(g);
     }
     body.appendChild(sec);
   }
 
-  function 页编年(s) {
-    const w = s.世界;
-    const a = 节('世界');
-    a.appendChild(行('成长度', w.成长度 + ' / 5'));
-    a.appendChild(行('迷宫之主', w.迷宫之主));
-    a.appendChild(行('君主', w.君主));
-    a.appendChild(行('营地', w.营地));
-    a.appendChild(行('时刻', 格式化时刻(w.时刻)));
-    body.appendChild(a);
-
-    const 已发 = Object.keys(w.节点).filter(function (k) { return w.节点[k] && w.节点[k].状态 !== '未触及'; });
-    const b = 节('节点 · ' + 已发.length + ' / 23');
-    if (!已发.length) {
-      b.appendChild(元素('div', 'dmk-empty', '还没有偏离开局'));
-    } else {
-      已发.forEach(function (k) {
-        const it = w.节点[k];
-        b.appendChild(行(k, 状态字(it.状态) + (it.路径 ? '　' + it.路径 : '')));
-      });
-    }
-    body.appendChild(b);
-
-    const 账 = Object.keys(w.账本);
-    if (账.length) {
-      const d = 节('改动账本');
-      账.forEach(function (k) {
-        const it = w.账本[k] || {};
-        d.appendChild(行(k, (it.连锁 || '') + (it.涉及节点 && it.涉及节点.length ? '　[' + it.涉及节点.join(' ') + ']' : '')));
-      });
-      body.appendChild(d);
-    }
-  }
-
-  const 里程碑表 = [
-    ['M01', '首次独自解决一次遭遇'], ['M02', '首次做出绝品料理'],
-    ['M03', '首次带全队活着回来'], ['M04', '首次识别魔物并记录'],
-    ['M05', '首次复活他人'], ['M06', '死过一次并复活'],
-    ['M07', '成为黄金之国国王'],
-  ];
-
-  function 页里程碑(s) {
-    const m = s.世界.里程碑 || {};
-    const 里 = 里程碑表.filter(function (x) { return m[x[0]] === true; }).length;
-    const a = 节('里程碑 · ' + 里 + ' / 7');
-    里程碑表.forEach(function (x) {
-      const 成 = m[x[0]] === true;
-      const r = 元素('div', 'dmk-mile');
-      if (成) r.setAttribute('data-done', '1');
-      const n = 元素('span', 'n');
-      n.appendChild(元素('b', null, x[0]));
-      n.appendChild(document.createTextNode(x[1]));
-      const st = 元素('span', 's', 成 ? '已达成' : '—');
-      r.appendChild(n);
-      r.appendChild(st);
-      a.appendChild(r);
-    });
-    body.appendChild(a);
-  }
-
-  function 页传闻(s) {
-    const 列 = (s.世界.传闻 || []).filter(Boolean);
-    const a = 节('今日传闻 · ' + 列.length + ' / 4');
-    if (!列.length) {
-      a.appendChild(元素('div', 'dmk-empty', '今天没有新的传闻。'));
-    } else {
-      列.forEach(function (t) { a.appendChild(元素('div', 'dmk-quote', t)); });
-    }
-    body.appendChild(a);
-  }
-
-  function 状态字(v) {
-    if (v === true) return '已发生';
-    if (v === false) return '未发生';
-    if (v === 'changed') return '走法不同';
-    return '未触及';
-  }
-
-  /* ---- 地图：点击 → 详情板 → 填进输入框 ---- */
-  function 页地图(s) {
-    const 视图 = 状态.地图视图 || '世界';
-    const bar = 元素('div', 'dmk-maptabs');
-    ['世界', '迷宫'].forEach(function (v) {
-      const btn = 元素('button', 'dmk-sub', v === '世界' ? '世界图' : '迷宫剖面');
-      btn.setAttribute('aria-selected', String(视图 === v));
-      btn.addEventListener('click', function () { 状态.地图视图 = v; 渲染(); });
-      bar.appendChild(btn);
-    });
-    body.appendChild(bar);
-
-    const 图 = 视图 === '世界' ? 地图配置.世界 : 地图配置.迷宫;
-    const wrap = 元素('div', 'dmk-mapwrap');
-    const img = 元素('img');
-    img.alt = 视图 === '世界' ? '世界地图' : '迷宫剖面';
-    img.loading = 'eager';  // 地图是首屏内容，默认下载
-    // 路径 + 备用后缀：转 webp 之前先吃 png，转了自动走 webp
-    const 候选 = [图.路径].concat(图.备用 || []);
-    let 第几张 = 0;
-    img.addEventListener('error', function () {
-      第几张 += 1;
-      if (第几张 < 候选.length) { img.src = 取图地址(候选[第几张]); return; }
-      if (img.parentNode) wrap.removeChild(img);
-      wrap.appendChild(元素('div', 'dmk-diag', '底图加载失败。检查网络，或确认图床上的 world.webp / maze.webp 还在。'));
-    });
-    img.src = 取图地址(候选[0]);
-    wrap.appendChild(img);
-
-    const 详情 = 元素('div', 'dmk-detail');
-    详情.appendChild(元素('div', 'dmk-cook-empty', '点图上的标记，查看该处详情。'));
-    function 显示详情(名, 说明) {
-      清空(详情);
-      详情.appendChild(元素('h3', null, 名));
-      详情.appendChild(元素('div', null, 说明 || ''));
-      const 去 = 元素('button', 'dmk-btn dmk-primary', '前往此处 →');
-      去.setAttribute('aria-label', '把前往' + 名 + '填进输入框');
-      交互.可点按(去, function () {
-        if (!交互.防重复('前往:' + 名, 800)) return;
-        交互.写入输入框(交互.前往输入(名), { 提示: '已把「前往' + 名 + '」填进输入框，检查后按发送' });
-      });
-      详情.appendChild(去);
-    }
-
-    if (视图 === '世界') {
-      const 当前 = s.世界.位置.大区域;
-      地图配置.世界.节点.forEach(function (n) {
-        const dot = 元素('button', 'dmk-node' + (n.id === 当前 ? ' dmk-here' : ''));
-        dot.style.left = n.x + '%';
-        dot.style.top = n.y + '%';
-        dot.title = n.id;
-        dot.setAttribute('aria-label', n.id);
-        交互.可点按(dot, function () { 显示详情(n.id, n.注); });
-        wrap.appendChild(dot);
-      });
-    } else {
-      地图配置.迷宫.层带.forEach(function (band) {
-        const el = 元素('button', 'dmk-band' + (band.深度 === s.世界.深度 ? ' dmk-here' : ''));
-        el.style.top = band.y0 + '%';
-        el.style.height = (band.y1 - band.y0) + '%';
-        el.setAttribute('aria-label', band.名);
-        交互.可点按(el, function () {
-          显示详情(band.名, '对应深度：' + String(band.深度) + (band.魔物 ? '。关键魔物：' + band.魔物 : ''));
-        });
-        wrap.appendChild(el);
-      });
-    }
-    body.appendChild(wrap);
-    body.appendChild(详情);
-
-    const cap = 元素('div', 'dmk-empty', 视图 === '世界'
-      ? '当前：' + (s.世界.位置.大区域 || '未定') + (s.世界.位置.小地点 ? '·' + s.世界.位置.小地点 : '')
-      : '当前：' + (深度名[s.世界.深度] || '地面') + (s.世界.位置.小地点 ? '·' + s.世界.位置.小地点 : ''));
-    body.appendChild(cap);
-  }
-
-  /* ---- 料理：读背包 → 选料 → 填进输入框（不写变量） ---- */
-  const 做法表 = ['煮', '烤', '煎', '炸', '熏', '炖', '凉拌', '生食'];
-
-  function 页料理(子, s) {
-    const 图 = s.料理.图鉴;
-    if (子 === '图鉴') {
-      const 原 = Object.keys(图.原作).length;
-      const 创 = Object.keys(图.原创).length;
-      const sec1 = 节('原作 · ' + 原 + ' / 26');
-      if (!原) sec1.appendChild(元素('div', 'dmk-empty', '还没做过原作菜。第一次做成会自动入册。'));
-      else Object.keys(图.原作).forEach(function (k) {
-        const it = 图.原作[k] || {};
-        sec1.appendChild(行(k, '最佳 ' + (it.best || 1) + '★　做过 ' + (it.times || 0) + ' 次'
-          + (it.firstDate ? '　首次 ' + it.firstDate : '')));
-      });
-      body.appendChild(sec1);
-      const sec2 = 节('原创 · ' + 创);
-      if (!创) sec2.appendChild(元素('div', 'dmk-empty', '还没有自创菜。表外组合会自动建档。'));
-      else Object.keys(图.原创).forEach(function (k) {
-        const it = 图.原创[k] || {};
-        sec2.appendChild(行(k, (it.配方 && it.配方.主材 ? it.配方.主材 + ' · ' + it.配方.做法 : '')
-          + '　做过 ' + (it.times || 0) + ' 次'));
-      });
-      body.appendChild(sec2);
-      return;
-    }
+  /* ---- 5. 料理（与背包独立；做法表与菜名清单均来自 interaction.js） ---- */
+  function 页料理(s) {
+    body.appendChild(手机切页栏(['灶台', '图鉴'], 状态.手机料理页, function (x) {
+      状态.手机料理页 = x; body.scrollTop = 0; 渲染();
+    }));
 
     const 食材 = Object.keys(s.玩家.背包).filter(function (k) {
       const it = s.玩家.背包[k];
       return it && it.type === '食材' && Number(it.qty) > 0;
     });
 
-    if (子 === '食材') {
-      const sec = 节('背包里的食材 · ' + 食材.length);
-      if (!食材.length) {
-        sec.appendChild(元素('div', 'dmk-empty', '背包里没有食材。先去迷宫找点能吃的。'));
+    /* 上：灶台 + 现在能做（可点自动填入） */
+    const 上 = 元素('div', 'dmk-ck-top' + (状态.手机料理页 !== '灶台' ? ' dmk-hide-m' : ''));
+    const 灶 = 元素('section', 'dmk-slip');
+    灶.appendChild(标头('灶台', '', 'red'));
+
+    if (!食材.length) {
+      灶.appendChild(元素('div', 'dmk-empty', '背包里没有食材，做不了菜。'));
+      上.appendChild(灶);
+    } else {
+      function 下拉(标签, 项, 值) {
+        const f = 元素('div', 'dmk-field');
+        f.appendChild(元素('label', null, 标签));
+        const sel = 元素('select');
+        sel.setAttribute('aria-label', 标签);
+        项.forEach(function (x) {
+          const o = 元素('option', null, x);
+          o.value = x;
+          sel.appendChild(o);
+        });
+        sel.value = 项.includes(值) ? 值 : (项[0] || '');
+        f.appendChild(sel);
+        灶.appendChild(f);
+        return sel;
+      }
+      const 主材 = 下拉('主材', 食材, 状态.灶台主材 || 食材[0]);
+      const 辅材 = 下拉('辅材', ['无'].concat(食材), 状态.灶台辅材 || '无');
+      const 做法 = 下拉('做法', 交互.做法清单, 状态.灶台做法 || 交互.做法清单[0]);
+      const 预览 = 元素('div', 'dmk-cook-preview');
+      const 发送 = 元素('button', 'dmk-btn', '填进输入框 →');
+      发送.setAttribute('aria-label', '把这次做菜写进玩家输入框');
+
+      function 当前消耗() {
+        const 耗 = Object.create(null);
+        if (主材.value) 耗[主材.value] = 1;
+        if (辅材.value && 辅材.value !== '无') 耗[辅材.value] = (耗[辅材.value] || 0) + 1;
+        return 耗;
+      }
+      function 刷新预览() {
+        状态.灶台主材 = 主材.value;
+        状态.灶台辅材 = 辅材.value;
+        状态.灶台做法 = 做法.value;
+        const 文本 = 交互.料理输入({
+          主材: 主材.value,
+          辅材: 辅材.value === '无' ? [] : [辅材.value],
+          做法: 做法.value,
+          消耗: 当前消耗(),
+        });
+        预览.textContent = 文本 || '选好主材与做法后显示线索行。';
+        发送.disabled = !文本;
+        return 文本;
+      }
+      [主材, 辅材, 做法].forEach(function (sel) { sel.addEventListener('change', 刷新预览); });
+      刷新预览();
+
+      交互.可点按(发送, function () {
+        const 文本 = 刷新预览();
+        if (!文本 || !交互.防重复('做菜:' + 文本, 800)) return;
+        交互.写入输入框(文本, { 提示: '已填进输入框。发出后由 AI 结算扣料、饱食与图鉴。' });
+      });
+
+      灶.appendChild(预览);
+      灶.appendChild(发送);
+      灶.appendChild(元素('p', 'dmk-cook-hint', '只把线索行写入输入框，不改任何变量。'));
+      上.appendChild(灶);
+
+      const 可做 = 交互.可做原作菜(食材, 交互.做法清单);
+      const 能做 = 元素('section', 'dmk-zone');
+      能做.appendChild(标头('现在能做', '点选即填 · ' + 可做.length + ' 道'));
+      if (!可做.length) {
+        能做.appendChild(元素('div', 'dmk-empty', '背包里的食材还凑不出一道原作菜。'));
       } else {
-        食材.forEach(function (k) {
-          const it = s.玩家.背包[k];
-          sec.appendChild(行(k, '×' + it.qty + (it.说明 ? '　' + it.说明 : '')));
+        可做.forEach(function (x) {
+          const btn = 元素('button', 'dmk-can');
+          const left = 元素('div');
+          left.appendChild(元素('b', null, x.菜名));
+          left.appendChild(元素('span', null, x.主材 + ' · ' + x.做法));
+          btn.appendChild(left);
+          btn.appendChild(元素('em', null, '选用 →'));
+          btn.addEventListener('click', function () {
+            状态.灶台主材 = x.主材;
+            状态.灶台做法 = x.做法;
+            渲染();
+          });
+          能做.appendChild(btn);
         });
       }
-      body.appendChild(sec);
-      return;
+      上.appendChild(能做);
     }
+    body.appendChild(上);
 
-    /* 灶台 */
-    const sec = 节('灶台');
-    if (!食材.length) {
-      sec.appendChild(元素('div', 'dmk-empty', '背包里没有食材，做不了菜。\n去食材页看看，或先在迷宫里找点东西。'));
-      body.appendChild(sec);
-      return;
-    }
-
-    const form = 元素('div', 'dmk-cook');
-    function 下拉(标签, 项, 值) {
-      const f = 元素('div', 'dmk-field');
-      const lab = 元素('label', null, 标签);
-      const sel = 元素('select');
-      sel.setAttribute('aria-label', 标签);
-      项.forEach(function (x) {
-        const o = 元素('option', null, x);
-        o.value = x;
-        sel.appendChild(o);
-      });
-      sel.value = 值 || 项[0] || '';
-      f.appendChild(lab);
-      f.appendChild(sel);
-      form.appendChild(f);
-      return sel;
-    }
-    const 主材 = 下拉('主材', 食材, 状态.灶台主材 || 食材[0]);
-    const 辅材 = 下拉('辅材（可选）', ['无'].concat(食材), 状态.灶台辅材 || '无');
-    const 做法 = 下拉('做法', 做法表, 状态.灶台做法 || '煮');
-    const 预览 = 元素('div', 'dmk-cook-preview');
-    const 发送 = 元素('button', 'dmk-btn dmk-primary', '填进输入框 →');
-    发送.setAttribute('aria-label', '把这次做菜写进玩家输入框');
-
-    function 当前消耗() {
-      const 耗 = Object.create(null);
-      const m = 主材.value;
-      if (m) 耗[m] = 1;
-      const s2 = 辅材.value;
-      if (s2 && s2 !== '无') 耗[s2] = (耗[s2] || 0) + 1;
-      return 耗;
-    }
-    function 刷新预览() {
-      状态.灶台主材 = 主材.value;
-      状态.灶台辅材 = 辅材.value;
-      状态.灶台做法 = 做法.value;
-      const 文本 = 交互.料理输入({
-        主材: 主材.value, 辅材: 辅材.value === '无' ? [] : [辅材.value],
-        做法: 做法.value, 消耗: 当前消耗(),
-      });
-      预览.textContent = 文本 || '选好主材与做法后，这里会显示将要发送的话。';
-      发送.disabled = !文本;
-      return 文本;
-    }
-    [主材, 辅材, 做法].forEach(function (sel) { sel.addEventListener('change', 刷新预览); });
-    刷新预览();
-
-    交互.可点按(发送, function () {
-      const 文本 = 刷新预览();
-      if (!文本) return;
-      if (!交互.防重复('做菜:' + 文本, 800)) return;
-      交互.写入输入框(文本, { 提示: '已填进输入框。发出后由 AI 结算扣料、饱食与图鉴。' });
+    /* 下：动态原作菜单图鉴 + 原创菜 */
+    const 图区 = 元素('section', 'dmk-zone' + (状态.手机料理页 !== '图鉴' ? ' dmk-hide-m' : ''));
+    图区.style.marginTop = '18px';
+    const 全菜 = 交互.原作菜清单();
+    const 已原 = s.料理.图鉴.原作 || {};
+    const 达成原 = 全菜.filter(function (k) { return !!已原[k]; }).length;
+    图区.appendChild(标头('原作菜单图鉴', 达成原 + ' / ' + 全菜.length, 'teal'));
+    const dg = 元素('div', 'dmk-dish-grid');
+    全菜.forEach(function (名, i) {
+      const it = 已原[名];
+      const cell = 元素('div', 'dmk-dish' + (it ? ' done' : ''));
+      cell.appendChild(元素('span', 'no', String(i + 1).padStart(2, '0')));
+      cell.appendChild(元素('span', 'nm', 名));
+      if (it) cell.appendChild(元素('span', 'st', (it.best || 1) + '★'));
+      dg.appendChild(cell);
     });
+    图区.appendChild(dg);
 
-    form.appendChild(预览);
-    form.appendChild(发送);
-    const 提示 = 元素('div', 'dmk-empty', '这里只把选择写成一句话，不改任何变量。扣料、饱食、图鉴由 AI 在变量更新里结算。');
-    form.appendChild(提示);
-    sec.appendChild(form);
-
-    /* 现在能做：拿背包食材跑一遍 26 道表，先给玩家看一眼 */
-    const 可做 = 交互.可做原作菜(食材, 做法表);
-    const sec能做 = 节('现在能做 · ' + 可做.length);
-    if (!可做.length) sec能做.appendChild(元素('div', 'dmk-empty', '背包里的食材还凑不出一道原作菜。'));
-    else 可做.forEach(function (x) { sec能做.appendChild(行(x.菜名, x.主材 + ' · ' + x.做法)); });
-    body.appendChild(sec能做);
-
-    body.appendChild(sec);
+    const 原创 = s.料理.图鉴.原创 || {};
+    const 创名 = Object.keys(原创);
+    if (创名.length) {
+      图区.appendChild(标头('原创菜', 创名.length + ' 道'));
+      创名.forEach(function (k) {
+        const it = 原创[k] || {};
+        图区.appendChild(行(k, (it.配方 && it.配方.主材 ? it.配方.主材 + ' · ' + it.配方.做法 + '　' : '') + '做过 ' + (it.times || 0) + ' 次'));
+      });
+    }
+    body.appendChild(图区);
   }
 
-  /* ---- 设置 ---- */
+  /* ---- 设置弹窗 ---- */
   let 设置层 = null;
+  let 设置主题Btn = null;
+  function 刷新设置主题字() {
+    if (设置主题Btn) 设置主题Btn.textContent = 状态.主题 === 'dark' ? '切回日间（素白）' : '切到夜间（石青）';
+  }
   gear.addEventListener('click', function () {
     if (设置层) { 关设置(); return; }
     设置层 = 元素('div', 'dmk-set dmk-on');
-    const hd2 = 元素('div', 'dmk-hd');
-    const t = 元素('div', 'dmk-hd-title', '设置');
-    const close = 元素('button', 'dmk-btn', '返回');
-    close.addEventListener('click', 关设置);
-    hd2.appendChild(t);
-    hd2.appendChild(close);
-    const b = 元素('div', 'dmk-body');
-    b.appendChild(行('图床', 'cloudflare-imgbed（自建）'));
-    b.appendChild(行('底图', '1448×1086 / 1280×1920'));
-    b.appendChild(行('数据来源', 'MVU stat_data（只读）'));
+    const hd = 元素('div', 'dmk-set-hd');
+    hd.appendChild(元素('b', null, '设置'));
+    const back = 元素('button', 'dmk-ico');
+    back.setAttribute('aria-label', '返回');
+    back.appendChild(静态图标('关'));
+    back.addEventListener('click', 关设置);
+    hd.appendChild(back);
+
+    const bd = 元素('div', 'dmk-set-bd');
+    const 行主 = 元素('div', 'dmk-row');
+    行主.appendChild(元素('span', 'k', '外观'));
+    设置主题Btn = 元素('button', 'dmk-btn is-ghost');
+    刷新设置主题字();
+    设置主题Btn.addEventListener('click', function () {
+      应用主题(状态.主题 === 'dark' ? 'light' : 'dark', true);
+      刷新设置主题字();
+    });
+    行主.appendChild(设置主题Btn);
+    bd.appendChild(行主);
+
     const 开关 = 元素('button', 'dmk-switch' + (状态.骰子 ? ' dmk-on' : ''));
     开关.setAttribute('aria-label', '骰子开关');
     开关.setAttribute('aria-pressed', String(!!状态.骰子));
@@ -1101,28 +1307,26 @@ export function 挂载() {
       开关.setAttribute('aria-pressed', String(状态.骰子));
     });
     const 行骰 = 元素('div', 'dmk-row');
-    行骰.appendChild(元素('div', 'k', '骰子'));
-    const v骰 = 元素('div', 'v');
-    v骰.appendChild(开关);
-    行骰.appendChild(v骰);
-    b.appendChild(行骰);
-    b.appendChild(行('版本', 'v0.2'));
-    设置层.appendChild(hd2);
-    设置层.appendChild(b);
-    抽屉节点.appendChild(设置层);
+    行骰.appendChild(元素('span', 'k', '暗骰池'));
+    行骰.appendChild(开关);
+    bd.appendChild(行骰);
+
+    bd.appendChild(行('图床', 'cloudflare-imgbed（自建）'));
+    bd.appendChild(行('数据', 'MVU stat_data（只读）'));
+
+    设置层.appendChild(hd);
+    设置层.appendChild(bd);
+    root.appendChild(设置层);
   });
+
   function 关设置() {
     if (设置层 && 设置层.parentNode) 设置层.parentNode.removeChild(设置层);
     设置层 = null;
+    设置主题Btn = null;
   }
 
-  /* ---- 数据刷新：共享订阅，销毁时解绑 ---- */
-  const 取消订阅 = 交互.订阅刷新(刷新);
-
-  function 刷新() {
-    if (!状态.开) return;
-    渲染();
-  }
+  /* ---- 订阅与对外 API ---- */
+  const 取消订阅 = 交互.订阅刷新(function () { if (状态.开) 渲染(); });
 
   const api = {
     开: function () { 开合(true); },
@@ -1133,7 +1337,8 @@ export function 挂载() {
     销毁: function () {
       try { 取消订阅(); } catch (e) { /* 忽略 */ }
       try { clearTimeout(缩放计时); if (缩放处理) win.removeEventListener('resize', 缩放处理); } catch (e) { /* 忽略 */ }
-      try { win.removeEventListener('mz-shell-close', 互斥关闭); } catch (e) { /* 忽略 */ }
+      try { win.removeEventListener('mz-shell-close', 互斥关); } catch (e) { /* 忽略 */ }
+      try { win.removeEventListener('mz-theme-change', 同步主题); } catch (e) { /* 忽略 */ }
       关设置();
       if (root.parentNode) root.parentNode.removeChild(root);
       try { delete win.__DMK_SHELL__; } catch (e) { win.__DMK_SHELL__ = undefined; }
@@ -1147,7 +1352,6 @@ export function 挂载() {
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   挂载();
-  // 骰池挂在模块加载时：它靠事件工作，与抽屉开不开无关
   挂载骰子();
 }
 

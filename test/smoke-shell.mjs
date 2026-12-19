@@ -1,9 +1,5 @@
-// 抽屉外壳冒烟测试：离线 DOM 桩 + 真实模块加载
+// 冒险面板外壳冒烟测试：离线 DOM 桩 + 真实模块加载
 // 用法：node test/smoke-shell.mjs
-//
-// 做法：把 cards/manfan 下相关源文件复制成 .mjs（并把相对 import 改成 .mjs），
-// 再注入最小 DOM 桩后 import。除扩展名与 import 后缀外，测的就是发布版原文。
-
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +9,6 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace
 const CARD = path.join(ROOT, 'cards', 'manfan');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'dmk-shell-'));
 
-/* ---------- 复制并改后缀 ---------- */
 function 复制(源相对, 目标相对) {
   const 源 = path.join(CARD, 源相对);
   const 目标 = path.join(TMP, 目标相对);
@@ -29,12 +24,10 @@ function 复制(源相对, 目标相对) {
 复制(path.join('apps', '_shared', 'interaction.js'), path.join('apps', '_shared', 'interaction.mjs'));
 复制(path.join('apps', 'shell', 'index.js'), path.join('apps', 'shell', 'index.mjs'));
 
-/* ---------- 最小 DOM 桩 ---------- */
 function makeEl(tag) {
   const n = {
     tagName: String(tag).toUpperCase(), id: '', className: '', title: '', src: '', alt: '', loading: '',
-    style: {}, children: [], parentNode: null,
-    _attrs: {}, _h: {}, _text: '',
+    style: {}, children: [], parentNode: null, _attrs: {}, _h: {}, _text: '',
     classList: {
       _s: new Set(),
       add(c) { this._s.add(c); },
@@ -55,7 +48,7 @@ function makeEl(tag) {
     setAttribute(k, v) { this._attrs[k] = String(v); if (k === 'id') this.id = v; if (k === 'src') this.src = v; },
     getAttribute(k) { return this._attrs[k]; },
     focus() {}, setPointerCapture() {}, releasePointerCapture() {},
-    getBoundingClientRect() { return { left: 0, top: 0, width: 36, height: 36 }; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 44, height: 44 }; },
     querySelector() { return null; }, querySelectorAll() { return []; },
   };
   Object.defineProperty(n, 'textContent', {
@@ -71,6 +64,11 @@ function 遍历(root, 判断, 出) {
     for (const c of n.children) { if (判断(c)) 出.push(c); w(c, 判断, 出); }
   })(root, 判断, 出);
   return 出;
+}
+function 全文(n) {
+  const 出 = [];
+  (function w(x) { if (x._text) 出.push(x._text); x.children.forEach(w); })(n);
+  return 出.join(' ');
 }
 
 const body = makeEl('body');
@@ -92,7 +90,6 @@ const doc = {
   },
 };
 
-/* ---------- 假 stat_data（就是 initvar 的形状） ---------- */
 const stat = {
   世界: {
     时刻: { 年: 514, 月: 2, 日: 23, 时间: '09:00' },
@@ -110,21 +107,21 @@ const stat = {
     生命: { 当前HP: 41, 最大HP: 48, 当前MP: 34, 最大MP: 34 },
     技能: [{ uid: 'sk_1', name: '拆陷阱', value: 15, source: '陷阱师·主职' }],
     装备: { 武器: '短剑', 防具: '皮甲', 饰品: null },
-    背包: { 短剑: { type: '装备', qty: 1, 品质: '普通' }, 走路菇: { type: '食材', qty: 2 } },
+    背包: { 短剑: { type: '装备', qty: 1, 品质: '普通' }, 走路菇: { type: '食材', qty: 2 }, 大蝎子: { type: '食材', qty: 1 } },
     状态: { 体虚: false, 异常: { 灼伤: { 级: 2, 部位: '左臂', 剩余: '1 天' } } },
     金钱: 50, 欲念: '想知道迷宫最深处有什么',
   },
   人物: { 森西: { 身份: '战士·厨师', 好感: 35, 关系: '同队', 欲念: '想再煮一锅不后悔的汤', 同行: true } },
   在场: { 森西: { 此刻状态: '蹲在锅边撇沫', 心声: '水还没开' } },
   委托: { 清理广场史莱姆: { 委托人: '剥金团', 目标: '史莱姆 ×3', 报酬: '30 G', 期限: '514年2月25日', 状态: '进行中' } },
-  料理: { 图鉴: { 原作: { 炎龙排: { best: 2, times: 1, firstDate: '514年3月1日' } }, 原创: {} } },
-  饱食度: 72, 士气: 60, GM锐评: '一锅汤要三样东西：火、水，和一个不挑食的人。',
+  料理: { 图鉴: { 原作: { 烤走路菇: { best: 2, times: 1, firstDate: '514年3月1日' } }, 原创: {} } },
+  饱食度: 24, 士气: 60, GM锐评: '一锅汤要三样东西：火、水，和一个不挑食的人。',
 };
 
 const win = {
   document: doc, innerWidth: 1280, innerHeight: 800,
   localStorage: { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); } },
-  addEventListener() {}, removeEventListener() {},
+  addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
   tavern_events: { MESSAGE_RECEIVED: 'message_received', CHAT_CHANGED: 'chat_changed' },
 };
 win.parent = win;
@@ -135,7 +132,6 @@ global.getVariables = () => ({ stat_data: stat });
 global.eventOn = () => ({ stop() {} });
 global.Event = class { constructor(t) { this.type = t; } };
 
-/* ---------- 加载模块 ---------- */
 const mod = await import(pathToFileURL(path.join(TMP, 'apps', 'shell', 'index.mjs')).href);
 
 let 通过 = 0;
@@ -145,39 +141,31 @@ function ok(名, 条件, 实际) {
   else 失败.push(名 + (实际 === undefined ? '' : ' → ' + JSON.stringify(实际)));
 }
 
-/* ---------- CSS 级回归：透明遮罩绝不能吞点击 ----------
-
-   离线 DOM 桩不解析 CSS，所以这里直接读源码文本做字符串断言。
-   防止重演「透明全屏遮罩吞掉所有点击、整页点不动」的事故。 */
+/* 源码与令牌回归 */
 const 源码 = fs.readFileSync(path.join(TMP, 'apps', 'shell', 'index.mjs'), 'utf8');
 function 规则(选择器) {
   const i = 源码.indexOf(选择器 + '{');
   if (i < 0) return '';
-  const j = 源码.indexOf('}', i);
-  return 源码.slice(i, j);
+  return 源码.slice(i, 源码.indexOf('}', i));
 }
-/* 令牌单一真源：仓库内 tokens.js 必须与设计侧 tokens.css 完全一致 */
 const 设计侧令牌 = fs.readFileSync(path.join(ROOT, '..', '前端平台', 'tokens.css'), 'utf8');
 const 仓库侧令牌 = fs.readFileSync(path.join(TMP, 'apps', '_shared', 'tokens.mjs'), 'utf8');
 ok('令牌与 04-Toolkit/前端平台/tokens.css 一致', 仓库侧令牌.includes(设计侧令牌));
-
-const 遮罩默认 = 规则('.dmk-scrim');
-const 遮罩打开 = 规则('.dmk-scrim.dmk-on');
-const 抽屉默认 = 规则('.dmk-drawer');
-const 抽屉打开 = 规则('.dmk-drawer.dmk-on');
-ok('遮罩默认 pointer-events:none', 遮罩默认.includes('pointer-events:none'), 遮罩默认);
-ok('遮罩默认 visibility:hidden', 遮罩默认.includes('visibility:hidden'));
-ok('遮罩打开才 pointer-events:auto', 遮罩打开.includes('pointer-events:auto'), 遮罩打开);
-ok('抽屉默认 pointer-events:none', 抽屉默认.includes('pointer-events:none'), 抽屉默认);
-ok('抽屉打开才 pointer-events:auto', 抽屉打开.includes('pointer-events:auto'), 抽屉打开);
-// CSS 里根选择器写作 #${根ID}{（模板插值），所以按紧邻的 z-index 定位
+ok('遮罩默认 pointer-events:none', 规则('.dmk-scrim').includes('pointer-events:none'));
+ok('遮罩默认 visibility:hidden', 规则('.dmk-scrim').includes('visibility:hidden'));
+ok('遮罩打开才 pointer-events:auto', 规则('.dmk-scrim.dmk-on').includes('pointer-events:auto'));
+ok('抽屉默认 pointer-events:none', 规则('.dmk-drawer').includes('pointer-events:none'));
+ok('抽屉打开才 pointer-events:auto', 规则('.dmk-drawer.dmk-on').includes('pointer-events:auto'));
 ok('根节点 pointer-events:none', 源码.includes('z-index:2147483640;pointer-events:none'));
+ok('未使用旧词 世界舆图', !源码.includes('世界舆图'));
+ok('GM 标签不含旧词 旁白', 源码.includes("元素('b', null, 'GM')") && !源码.includes("元素('b', null, '旁白')"));
+ok('无写死 总计 300', !源码.includes('总计 300'));
 
 const api = win.__DMK_SHELL__;
 ok('自动挂载并暴露 api', !!api);
-
 const root = body.children.filter((c) => c.id === 'dmk-root')[0];
 ok('根节点已插入 body', !!root);
+ok('默认日间主题 light', root.getAttribute('data-theme') === 'light');
 const 胶囊 = 遍历(root, (n) => n.id === 'dmk-capsule', [])[0];
 ok('胶囊存在', !!胶囊);
 ok('胶囊默认在右侧', parseFloat(胶囊.style.left) > 900, 胶囊.style.left);
@@ -189,151 +177,107 @@ ok('初始是关着的', !drawer.classList.contains('dmk-on'));
 api.开();
 ok('打开后带 dmk-on', drawer.classList.contains('dmk-on'));
 
+/* 日/夜主题切换 */
+const 主题钮 = 遍历(root, (n) => n.className === 'dmk-ico' && /夜间/.test(n.title), [])[0];
+ok('顶栏有日/夜切换钮', !!主题钮);
+主题钮.click();
+ok('切换后为 dark', root.getAttribute('data-theme') === 'dark' && win.localStorage.getItem('dmk:theme') === 'dark');
+主题钮.click();
+ok('再切换回 light', root.getAttribute('data-theme') === 'light');
+
+/* 5 个一级页签（无标题栏） */
 const tabs = 遍历(root, (n) => n.className === 'dmk-tab', []);
-ok('一级页 6 个', tabs.length === 6 && JSON.stringify(tabs.map((t) => t.textContent)) === JSON.stringify(['玩家', '世界', '里程碑', '传闻', '关系', '料理']), tabs.map((t) => t.textContent));
+ok('一级页 5 个（玩家/背包/世界/关系/料理）',
+  tabs.length === 5 && JSON.stringify(tabs.map((t) => t.textContent)) === JSON.stringify(['玩家', '背包', '世界', '关系', '料理']),
+  tabs.map((t) => t.textContent));
 ok('默认停在玩家页', tabs[0].getAttribute('aria-selected') === 'true');
 
-const subs = 遍历(root, (n) => n.className === 'dmk-sub', []).map((n) => n.textContent);
-ok('玩家页有 4 个二级', ['状态', '装备技能', '背包', '委托'].every((x) => subs.includes(x)), subs);
+const gmText = 全文(遍历(root, (n) => n.className === 'dmk-gm', [])[0]);
+ok('GM 锐评始终展开可见', gmText.includes('GM') && gmText.includes('一锅汤'));
 
+/* 玩家页 */
 const bodyEl = 遍历(root, (n) => n.className === 'dmk-body', [])[0];
-ok('正文有内容', bodyEl.children.length > 0, bodyEl.children.length);
-const 文 = 全文(bodyEl);
-ok('显示种族', 文.includes('半身人'));
-ok('显示六维数值', 文.includes('55'));
-ok('显示金钱', 文.includes('50 G'));
-ok('显示异常', 文.includes('灼伤') && 文.includes('2 级') && 文.includes('左臂') && 文.includes('1 天'), 文);
-ok('显示 GM 锐评', 文.includes('一锅汤'));
+const 文玩家 = 全文(bodyEl);
+ok('显示种族', 文玩家.includes('半身人'));
+ok('显示六维数值', 文玩家.includes('55') && 文玩家.includes('60'));
+ok('显示金钱', 文玩家.includes('50 G'));
+ok('显示异常', 文玩家.includes('灼伤') && 文玩家.includes('左臂') && 文玩家.includes('1 天'));
+ok('显示装备与技能', 文玩家.includes('短剑') && 文玩家.includes('拆陷阱'));
+ok('显示里程碑', 文玩家.includes('M02') && 文玩家.includes('达成'));
+ok('低饱食带预警', 文玩家.includes('低'));
 
-/* 切到 世界 → 地图 */
+/* 背包页（与料理独立） */
 tabs[1].click();
-const 图 = 遍历(root, (n) => n.tagName === 'IMG', []);
-ok('地图页有 img', 图.length === 1, 图.length);
-ok('img 指向 CDN 的 world.webp', String(图[0].src).includes('world.webp'), 图[0].src);
-ok('img 走自建图床', String(图[0].src).includes('cloudflare-imgbed'), 图[0].src);
-const 高亮 = 遍历(root, (n) => String(n.className).includes('dmk-here'), []);
-// 玩家在迷宫第二层，但大区域仍是「岛」——世界图回答「在哪个大陆」，迷宫图回答「在第几层」
-ok('世界图高亮当前大区域（岛）', 高亮.length === 1 && 高亮[0].title === '岛', 高亮.map((n) => n.title));
+const 文包 = 全文(bodyEl);
+ok('背包页显示物品与食材存量', 文包.includes('行囊物品') && 文包.includes('食材存量') && 文包.includes('走路菇'));
+ok('背包页不含灶台', !文包.includes('填进输入框'));
 
-/* 切到 迷宫 */
-const 图tab = 遍历(root, (n) => n.className === 'dmk-sub' && /迷宫/.test(n.textContent), [])[0];
-图tab.click();
-const 图2 = 遍历(root, (n) => n.tagName === 'IMG', []);
-ok('迷宫 img 指向 maze.webp', String(图2[0].src).includes('maze.webp'), 图2[0].src);
-const 带 = 遍历(root, (n) => String(n.className).includes('dmk-band'), []);
-ok('迷宫图 9 段层带都可点', 带.length === 9, 带.length);
-const 高亮带 = 带.filter((n) => String(n.className).includes('dmk-here'));
-ok('深度 2 只高亮第二段', 高亮带.length === 1, 高亮带.length);
-if (高亮带[0]) {
-  ok('高亮层带 top 约 11.56%', Math.abs(parseFloat(高亮带[0].style.top) - 11.56) < 0.01, 高亮带[0].style.top);
-}
-
-/* 编年 */
-const 编年tab = 遍历(root, (n) => n.className === 'dmk-sub' && /编年/.test(n.textContent), [])[0];
-编年tab.click();
-const 文2 = 全文(bodyEl);
-ok('编年显示成长度', 文2.includes('1 / 5'));
-ok('编年只列已发生的节点', 文2.includes('E05') && !文2.includes('E02'));
-ok('编年显示账本', 文2.includes('希斯路提前出手'));
-
-/* 里程碑 */
+/* 世界页（默认迷宫剖面） */
 tabs[2].click();
-const 文碑 = 全文(bodyEl);
-ok('里程碑已达成显示', 文碑.includes('M02') && 文碑.includes('已达成'), 文碑);
+const 图1 = 遍历(root, (n) => n.tagName === 'IMG', []);
+ok('世界页默认显示迷宫剖面 maze.webp', 图1.length === 1 && String(图1[0].src).includes('maze.webp'), 图1.map((x) => x.src));
+ok('迷宫剖面 9 段层带齐全', 遍历(root, (n) => String(n.className).includes('dmk-band'), []).length === 9);
+const 文世 = 全文(bodyEl);
+ok('世界页文案使用世界地图', 文世.includes('世界') && !文世.includes('世界舆图'));
+ok('世界页含独立编年/传闻/委托', 文世.includes('世界编年') && 文世.includes('讨伐队') && 文世.includes('清理广场史莱姆'));
+ok('迷宫详情展示关键魔物', 文世.includes('关键魔物'));
 
-/* 传闻 */
-tabs[3].click();
-const 文闻 = 全文(bodyEl);
-ok('传闻页显示传闻', 文闻.includes('讨伐队'), 文闻);
-
-/* 关系 */
-tabs[4].click();
-const 文3 = 全文(bodyEl);
-ok('关系页有在场', 文3.includes('此刻在场') && 文3.includes('森西'));
-ok('关系页显示已结识', 文3.includes('已结识'));
-ok('关系页有人物好感', 文3.includes('+35'));
-
-/* 地图点击 → 详情 → 填进输入框 */
-tabs[1].click();
-const 地图tab = 遍历(root, (n) => n.className === 'dmk-sub' && /地图/.test(n.textContent), [])[0];
-地图tab.click();  // 前面切过「编年」，先回到地图
-const 世界图btn = 遍历(root, (n) => n.className === 'dmk-sub' && /世界图/.test(n.textContent), [])[0];
-世界图btn.click(); // 前面切过「迷宫」，先回到世界图
+/* 切到世界地图视图并点击节点前往 */
+const 世界切 = 遍历(root, (n) => n.className === 'dmk-sub' && n.textContent === '世界', [])[0];
+世界切.click();
+const 图2 = 遍历(root, (n) => n.tagName === 'IMG', []);
+ok('切换后显示世界地图 world.webp', 图2.length === 1 && String(图2[0].src).includes('world.webp'));
 const 节点 = 遍历(root, (n) => String(n.className).includes('dmk-node'), []);
-ok('世界图 8 个节点都是可点按钮', 节点.length === 8 && 节点.every((n) => n.tagName === 'BUTTON'), 节点.length);
+ok('世界图 8 个可点节点', 节点.length === 8);
 节点[0].click();
-const 文详情 = 全文(bodyEl);
-ok('点节点后出现详情板', 文详情.includes('前往此处') && 文详情.includes('冰天雪地'), 文详情.slice(0, 90));
+ok('详情板展示北方大陆', 全文(bodyEl).includes('北方大陆') && 全文(bodyEl).includes('冰天雪地'));
 const 去按钮 = 遍历(root, (n) => n.tagName === 'BUTTON' && /前往此处/.test(n.textContent), [])[0];
-ok('详情板有前往按钮', !!去按钮);
 去按钮.click();
-ok('前往写进玩家输入框', 输入框.value.includes('前往'), 输入框.value);
+ok('前往写入输入框', 输入框.value.includes('前往北方大陆'));
 
-/* 料理灶台：读背包 → 预览 → 填进输入框 */
-tabs[5].click();
-const 文4 = 全文(bodyEl);
-ok('灶台列出背包食材', 文4.includes('走路菇'));
-ok('预览含消耗清单', /走路菇×1/.test(文4), 文4.slice(0, 120));
-ok('预览标明只发送不改变量', 文4.includes('不改任何变量'));
+/* 关系页（保留原名，不塞委托） */
+tabs[3].click();
+const 文关 = 全文(bodyEl);
+ok('关系页有在场与已结识', 文关.includes('此刻在场') && 文关.includes('已结识') && 文关.includes('森西') && 文关.includes('+35'));
+ok('关系页未混入委托', !文关.includes('清理广场史莱姆'));
+
+/* 料理页（灶台 + 可点回填 + 动态 26 道图鉴槽） */
+tabs[4].click();
+const 文料 = 全文(bodyEl);
+ok('料理页列出灶台与现在能做', 文料.includes('灶台') && 文料.includes('现在能做') && 文料.includes('大蝎子与走路菇水炊'));
+ok('动态原作菜单图鉴含 26 格', 遍历(root, (n) => /^dmk-dish(\s|$)/.test(String(n.className)), []).length === 26, 遍历(root, (n) => /^dmk-dish(\s|$)/.test(String(n.className)), []).length);
+ok('已做成菜品高亮标出', 文料.includes('烤走路菇') && 文料.includes('2★'));
+const 选用 = 遍历(root, (n) => n.className === 'dmk-can' && /烤走路菇/.test(全文(n)), [])[0];
+ok('现在能做含可点烤走路菇', !!选用);
+选用.click();
+const 预览 = 全文(遍历(root, (n) => n.className === 'dmk-cook-preview', [])[0]);
+ok('点选用后自动更新为烤走路菇线索行', 预览.includes('〔料理｜烤走路菇｜原作｜主材 走路菇｜做法 烤'), 预览);
 const 发送 = 遍历(root, (n) => n.tagName === 'BUTTON' && /填进输入框/.test(n.textContent), [])[0];
-ok('灶台有发送按钮', !!发送);
 发送.click();
-ok('做菜输入写进输入框', 输入框.value.includes('〔料理｜') && 输入框.value.includes('主材 走路菇') && 输入框.value.includes('消耗 走路菇×1'), 输入框.value);
-ok('输入框保留之前的文本', 输入框.value.includes('前往'), 输入框.value);
+ok('做菜线索行写入输入框且不覆盖前文', 输入框.value.includes('前往北方大陆') && 输入框.value.includes('〔料理｜烤走路菇｜原作'), 输入框.value);
 
-/* 食材页空状态与图鉴 */
-const 食材tab = 遍历(root, (n) => n.className === 'dmk-sub' && /食材/.test(n.textContent), [])[0];
-食材tab.click();
-ok('食材页列出食材', 全文(bodyEl).includes('走路菇'));
-const 图鉴tab = 遍历(root, (n) => n.className === 'dmk-sub' && /图鉴/.test(n.textContent), [])[0];
-图鉴tab.click();
-ok('图鉴页显示首次日期', 全文(bodyEl).includes('514年3月1日'));
-
-/* 设置覆盖层 */
+/* 设置与关闭 */
 const gear = 遍历(root, (n) => n.className === 'dmk-gear', [])[0];
 gear.click();
-const 设置层 = 遍历(root, (n) => String(n.className).includes('dmk-set'), []);
-ok('设置层打开且带 dmk-on', 设置层.length === 1 && String(设置层[0].className).includes('dmk-on'));
+const 设置层 = 遍历(root, (n) => /(?:^|\s)dmk-set(?:\s|$)/.test(String(n.className)), []);
+ok('设置层打开', 设置层.length === 1 && String(设置层[0].className).includes('dmk-on'));
 const 开关 = 遍历(root, (n) => String(n.className).includes('dmk-switch'), [])[0];
-ok('设置层有骰子开关', !!开关);
+ok('设置层有暗骰开关', !!开关);
 开关.click();
-ok('开关可切换 aria-pressed', 开关.getAttribute('aria-pressed') === 'false', 开关.getAttribute('aria-pressed'));
-const 返回 = 遍历(root, (n) => n.tagName === 'BUTTON' && n.textContent === '返回', [])[0];
-返回.click();
+ok('开关可切换 aria-pressed', 开关.getAttribute('aria-pressed') === 'false');
 
-/* 可见关闭按钮 */
 const 关闭钮 = 遍历(root, (n) => n.className === 'dmk-close', [])[0];
-ok('页眉有可见关闭按钮', !!关闭钮);
 关闭钮.click();
-ok('点关闭按钮收起面板', !drawer.classList.contains('dmk-on'));
-api.开();
+ok('关闭后收起面板', !drawer.classList.contains('dmk-on'));
 
-/* 关闭 */
-api.关();
-ok('关闭后去掉 dmk-on', !drawer.classList.contains('dmk-on'));
-
-/* root 被外部移除后能自愈重建（对应应急命令的场景） */
+/* 自愈与单例 */
 root.parentNode.removeChild(root);
 ok('root 已移除', !doc.getElementById('dmk-root'));
 const 再挂 = mod.挂载();
-ok('重新挂载返回 api', !!再挂 && !!win.__DMK_SHELL__);
-ok('重建后 root 回到 body', !!doc.getElementById('dmk-root'));
-ok('重建后胶囊存在', !!遍历(doc.getElementById('dmk-root'), (n) => n.id === 'dmk-capsule', [])[0]);
-
-/* 单例 */
-const again = api.挂载 ? api.挂载() : null;
+ok('重建后回到 body', !!再挂 && !!doc.getElementById('dmk-root'));
 ok('重复挂载不新建', body.children.filter((c) => c.id === 'dmk-root').length === 1);
 
-function 全文(n) {
-  const 出 = [];
-  (function w(x) {
-    if (x._text) 出.push(x._text);
-    x.children.forEach(w);
-  })(n);
-  return 出.join(' ');
-}
-
-console.log('[抽屉外壳] 通过 ' + 通过 + ' 项，失败 ' + 失败.length + ' 项');
+console.log('[冒险面板外壳] 通过 ' + 通过 + ' 项，失败 ' + 失败.length + ' 项');
 if (失败.length) {
   失败.forEach((f) => console.log('  ✗ ' + f));
   process.exit(1);
