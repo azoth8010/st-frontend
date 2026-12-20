@@ -42,8 +42,11 @@ function makeEl(tag) {
     removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); return c; },
     remove() { if (this.parentNode) this.parentNode.removeChild(this); },
     addEventListener(t, fn) { (this._h[t] = this._h[t] || []).push(fn); },
-    removeEventListener() {},
-    click() { (this._h.click || []).forEach((fn) => fn({ target: this })); },
+    removeEventListener(t, fn) {
+      if (!this._h[t]) return;
+      this._h[t] = this._h[t].filter((f) => f !== fn);
+    },
+    click() { (this._h.click || []).forEach((fn) => fn({ target: this, stopPropagation() {}, preventDefault() {} })); },
     dispatchEvent() {},
     setAttribute(k, v) { this._attrs[k] = String(v); if (k === 'id') this.id = v; if (k === 'src') this.src = v; },
     getAttribute(k) { return this._attrs[k]; },
@@ -83,7 +86,10 @@ const doc = {
   createTextNode(t) { return { nodeType: 3, _text: String(t), textContent: String(t), children: [], parentNode: null }; },
   getElementById(id) { return 遍历(body, (n) => n.id === id, [])[0] || null; },
   addEventListener(t, fn) { (doc._h = doc._h || {}), (doc._h[t] = doc._h[t] || []).push(fn); },
-  removeEventListener() {},
+  removeEventListener(t, fn) {
+    if (!doc._h || !doc._h[t]) return;
+    doc._h[t] = doc._h[t].filter((f) => f !== fn);
+  },
   querySelector(sel) {
     if (sel === '#send_textarea') return 输入框;
     return 遍历(body, (n) => n.id === sel.slice(1), [])[0] || null;
@@ -118,10 +124,23 @@ const stat = {
   饱食度: 24, 士气: 60, GM锐评: '一锅汤要三样东西：火、水，和一个不挑食的人。',
 };
 
+const 模拟事件监听 = {};
+const 模拟ST事件 = {};
+const 模拟上下文 = {
+  characterId: 0,
+  characters: [{ avatar: 'manfan.png', name: '迷宫饭' }, { avatar: 'other.png', name: '别的角色' }],
+  groupId: null,
+};
 const win = {
   document: doc, innerWidth: 1280, innerHeight: 800,
   localStorage: { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); } },
-  addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
+  addEventListener(t, fn) { (模拟事件监听[t] = 模拟事件监听[t] || []).push(fn); },
+  removeEventListener(t, fn) {
+    if (!模拟事件监听[t]) return;
+    模拟事件监听[t] = 模拟事件监听[t].filter((f) => f !== fn);
+  },
+  dispatchEvent() {},
+  SillyTavern: { getContext: () => 模拟上下文 },
   tavern_events: { MESSAGE_RECEIVED: 'message_received', CHAT_CHANGED: 'chat_changed' },
 };
 win.parent = win;
@@ -129,7 +148,10 @@ global.document = doc;
 global.window = win;
 global.localStorage = win.localStorage;
 global.getVariables = () => ({ stat_data: stat });
-global.eventOn = () => ({ stop() {} });
+global.eventOn = (ev, fn) => {
+  (模拟ST事件[ev] = 模拟ST事件[ev] || []).push(fn);
+  return { stop() { 模拟ST事件[ev] = (模拟ST事件[ev] || []).filter((f) => f !== fn); } };
+};
 global.Event = class { constructor(t) { this.type = t; } };
 
 const mod = await import(pathToFileURL(path.join(TMP, 'apps', 'shell', 'index.mjs')).href);
@@ -222,11 +244,23 @@ ok('世界页文案使用世界地图', 文世.includes('世界') && !文世.inc
 ok('世界页含独立编年/传闻/委托', 文世.includes('世界编年') && 文世.includes('讨伐队') && 文世.includes('清理广场史莱姆'));
 ok('迷宫详情展示关键魔物', 文世.includes('关键魔物'));
 
+/* 地图缩放控件（迷宫剖面） */
+const 放大 = 遍历(root, (n) => n.className === 'dmk-zoom-btn' && n.textContent === '+', [])[0];
+const 缩小 = 遍历(root, (n) => n.className === 'dmk-zoom-btn' && n.textContent === '−', [])[0];
+const 复位 = 遍历(root, (n) => n.className === 'dmk-zoom-btn' && n.textContent === '1:1', [])[0];
+const 地图内 = 遍历(root, (n) => n.className === 'dmk-map-inner', [])[0];
+ok('地图含缩放控件与内层容器', !!放大 && !!缩小 && !!复位 && !!地图内);
+放大.click();
+ok('点击 + 后缩放为 125%', 地图内.style.width === '125%' && 遍历(root, (n) => n.className === 'dmk-zoom-lvl', [])[0].textContent === '125%');
+复位.click();
+ok('点击 1:1 后复位 100%', 地图内.style.width === '100%');
+
 /* 切到世界地图视图并点击节点前往 */
 const 世界切 = 遍历(root, (n) => n.className === 'dmk-sub' && n.textContent === '世界', [])[0];
 世界切.click();
 const 图2 = 遍历(root, (n) => n.tagName === 'IMG', []);
 ok('切换后显示世界地图 world.webp', 图2.length === 1 && String(图2[0].src).includes('world.webp'));
+ok('切换地图视图后缩放自动复位', 遍历(root, (n) => n.className === 'dmk-zoom-lvl', [])[0].textContent === '100%');
 const 节点 = 遍历(root, (n) => String(n.className).includes('dmk-node'), []);
 ok('世界图 8 个可点节点', 节点.length === 8);
 节点[0].click();
@@ -270,12 +304,32 @@ const 关闭钮 = 遍历(root, (n) => n.className === 'dmk-close', [])[0];
 关闭钮.click();
 ok('关闭后收起面板', !drawer.classList.contains('dmk-on'));
 
+/* 双层生命周期：CHAT_CHANGED 隐藏/恢复（兼容 characterId === 0）+ pagehide 彻底销毁 */
+模拟上下文.characterId = undefined;
+(模拟ST事件.chat_changed || []).slice().forEach((fn) => fn());
+ok('切回欢迎页后根节点隐藏', root.style.display === 'none');
+模拟上下文.characterId = 1;
+(模拟ST事件.chat_changed || []).slice().forEach((fn) => fn());
+ok('切到别的角色后保持隐藏', root.style.display === 'none');
+模拟上下文.characterId = 0;
+(模拟ST事件.chat_changed || []).slice().forEach((fn) => fn());
+ok('切回本卡(characterId=0)后恢复显示', root.style.display === '');
+
 /* 自愈与单例 */
 root.parentNode.removeChild(root);
 ok('root 已移除', !doc.getElementById('dmk-root'));
 const 再挂 = mod.挂载();
 ok('重建后回到 body', !!再挂 && !!doc.getElementById('dmk-root'));
 ok('重复挂载不新建', body.children.filter((c) => c.id === 'dmk-root').length === 1);
+
+/* pagehide 彻底销毁：移除 DOM 并解绑监听 */
+(模拟事件监听.pagehide || []).slice().forEach((fn) => fn());
+ok('pagehide 后移除 #dmk-root 并清单例', !doc.getElementById('dmk-root') && !win.__DMK_SHELL__);
+ok('pagehide 后解绑 keydown 与 resize',
+  (!doc._h || !doc._h.keydown || doc._h.keydown.length === 0) &&
+  (!模拟事件监听.resize || 模拟事件监听.resize.length === 0) &&
+  (!模拟事件监听['mz-shell-close'] || 模拟事件监听['mz-shell-close'].length === 0) &&
+  (!模拟事件监听['mz-theme-change'] || 模拟事件监听['mz-theme-change'].length === 0));
 
 console.log('[冒险面板外壳] 通过 ' + 通过 + ' 项，失败 ' + 失败.length + ' 项');
 if (失败.length) {

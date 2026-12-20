@@ -217,9 +217,24 @@ const 样式 = `
 /* ===== 3. 世界（默认迷宫剖面；前往与编年/传闻/委托彻底分离） ===== */
 .dmk-wd-top{display:grid;grid-template-columns:1.45fr 1fr;gap:24px;align-items:start}
 .dmk-map-shell{background:var(--slip);padding:10px;box-shadow:var(--panel-shadow);border:1px solid var(--hairline-strong)}
-.dmk-mapwrap{position:relative;width:100%;aspect-ratio:4/3;background:var(--tint);overflow:hidden}
+.dmk-map-shell .dmk-rh{flex-wrap:wrap;gap:6px 8px;padding-bottom:6px}
+.dmk-maptools{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+.dmk-zoom{display:inline-flex;align-items:center;gap:2px}
+.dmk-zoom-btn{border:1px solid var(--hairline-strong);background:transparent;color:var(--ink-2);
+  min-width:26px;height:26px;padding:0 6px;font:700 12px/1 ui-monospace,Consolas,monospace;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.dmk-zoom-btn:hover:not(:disabled){border-color:var(--crimson);color:var(--crimson)}
+.dmk-zoom-btn:disabled{opacity:.38;cursor:default}
+.dmk-zoom-lvl{min-width:42px;text-align:center;font:700 11px/1 ui-monospace,Consolas,monospace;color:var(--ink-2);
+  font-variant-numeric:tabular-nums}
+.dmk-mapwrap{position:relative;width:100%;aspect-ratio:4/3;background:var(--tint);overflow:auto;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;scrollbar-color:var(--hairline-strong) transparent}
 .dmk-mapwrap.is-maze{aspect-ratio:2/3;max-height:56vh;max-height:56dvh;width:auto;max-width:100%;margin:0 auto}
-.dmk-mapwrap img{width:100%;height:100%;object-fit:contain;display:block;filter:var(--map-filter)}
+.dmk-map-inner{position:relative;width:100%;min-width:100%;line-height:0;transition:width 140ms ease-out}
+.dmk-map-inner img{width:100%;height:auto;display:block;filter:var(--map-filter);
+  pointer-events:none;user-select:none;-webkit-user-select:none}
+@media(prefers-reduced-motion:reduce){.dmk-map-inner{transition:none}}
 .dmk-diag{padding:16px;font-size:13px;color:var(--crimson);line-height:1.7}
 
 .dmk-node{position:absolute;transform:translate(-50%,-50%);width:36px;height:36px;
@@ -365,6 +380,7 @@ const 样式 = `
   .dmk-dish-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   /* 手机端状态页：星盘在异常之上（保持严格 DOM 与视觉顺序） */
   .dmk-m-stack{display:flex;flex-direction:column;gap:16px}
+  .dmk-zoom-btn{min-width:30px;height:30px}
 }
 `;
 
@@ -375,6 +391,25 @@ function 宿主() {
     if (window.parent && window.parent !== window && window.parent.document) return window.parent;
   } catch (e) { /* 跨域退回自身 */ }
   return window;
+}
+
+function 读当前角色键(win) {
+  try {
+    const st = (win.SillyTavern && typeof win.SillyTavern.getContext === 'function')
+      ? win.SillyTavern
+      : ((typeof window !== 'undefined' && window.SillyTavern && typeof window.SillyTavern.getContext === 'function') ? window.SillyTavern : null);
+    if (!st) return undefined;
+    const ctx = st.getContext();
+    if (!ctx) return undefined;
+    if (ctx.groupId) return 'g:' + String(ctx.groupId);
+    if (ctx.characterId !== undefined && ctx.characterId !== null && ctx.characterId !== '') {
+      const ch = ctx.characters && ctx.characters[ctx.characterId];
+      return 'c:' + String((ch && ch.avatar) || ctx.characterId);
+    }
+    return '';
+  } catch (e) {
+    return undefined;
+  }
 }
 
 function 元素(标签, 类名, 文本) {
@@ -456,6 +491,7 @@ export function 挂载() {
     骰子: 骰子已开(),
     滚: 0,
     地图视图: '迷宫',      // 双端默认先看迷宫剖面
+    地图缩放: 100,
     选中地点: null,
     手机玩家页: '状态',    // 状态 / 装备技能 / 里程碑
     手机世界页: '地图',    // 地图 / 编年 / 告示
@@ -540,21 +576,26 @@ export function 挂载() {
 
   /* ---- 胶囊拖动（44×44 + resize 夹取） ---- */
   const 尺寸 = 44, 半 = 22, 留边 = 6;
-  let 缩放计时 = null, 缩放处理 = null;
+  let 缩放计时 = null, 缩放处理 = null, 摆放 = function () {};
+  let 已隐藏 = false, 已销毁 = false;
   (function () {
     const 位 = 读位置();
     const 夹取 = function (l, t) {
       const W = win.innerWidth || 1280, H = win.innerHeight || 800;
       return { l: Math.max(留边, Math.min(W - 尺寸 - 留边, l)), t: Math.max(留边, Math.min(H - 尺寸 - 留边, t)) };
     };
-    const 摆放 = function () {
+    摆放 = function () {
       const W = win.innerWidth || 1280, H = win.innerHeight || 800;
       const p = 夹取(位.x * W - 半, 位.y * H - 半);
       胶囊.style.left = p.l + 'px';
       胶囊.style.top = p.t + 'px';
     };
     摆放();
-    缩放处理 = function () { clearTimeout(缩放计时); 缩放计时 = setTimeout(摆放, 120); };
+    缩放处理 = function () {
+      if (已隐藏 || 已销毁) return;
+      clearTimeout(缩放计时);
+      缩放计时 = setTimeout(摆放, 120);
+    };
     try { win.addEventListener('resize', 缩放处理); } catch (e) { /* 忽略 */ }
     let 拖 = null;
     胶囊.addEventListener('pointerdown', function (e) {
@@ -591,6 +632,7 @@ export function 挂载() {
   })();
 
   function 开合(开) {
+    if (已销毁 || (已隐藏 && 开)) return;
     状态.开 = 开;
     抽屉.classList.toggle('dmk-on', 开);
     scrim.classList.toggle('dmk-on', 开);
@@ -618,9 +660,10 @@ export function 挂载() {
     开合(false);
   });
   close.addEventListener('click', function () { 开合(false); });
-  doc.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && 状态.开) { e.stopPropagation(); 开合(false); }
-  });
+  const 键盘关处理 = function (e) {
+    if (!已隐藏 && e.key === 'Escape' && 状态.开) { e.stopPropagation(); 开合(false); }
+  };
+  doc.addEventListener('keydown', 键盘关处理);
 
   /* ---- 辅助构建 ---- */
   function 标头(文字, 小字, 色) {
@@ -924,35 +967,108 @@ export function 挂载() {
     const 图壳 = 元素('div', 'dmk-map-shell');
     const 图头 = 元素('div', 'dmk-rh');
     图头.appendChild(元素('h3', '', isMaze ? '迷宫剖面' : '世界地图'));
+    const 图工具 = 元素('div', 'dmk-maptools');
+    const 缩放栏 = 元素('span', 'dmk-zoom');
+    const 缩小钮 = 元素('button', 'dmk-zoom-btn', '−');
+    缩小钮.title = '缩小地图';
+    缩小钮.setAttribute('aria-label', '缩小地图');
+    const 缩放值 = 元素('span', 'dmk-zoom-lvl', 状态.地图缩放 + '%');
+    const 放大钮 = 元素('button', 'dmk-zoom-btn', '+');
+    放大钮.title = '放大地图';
+    放大钮.setAttribute('aria-label', '放大地图');
+    const 复位钮 = 元素('button', 'dmk-zoom-btn', '1:1');
+    复位钮.title = '重置地图缩放';
+    复位钮.setAttribute('aria-label', '重置地图缩放');
+    缩放栏.appendChild(缩小钮);
+    缩放栏.appendChild(缩放值);
+    缩放栏.appendChild(放大钮);
+    缩放栏.appendChild(复位钮);
+    图工具.appendChild(缩放栏);
     const 切 = 元素('span', 'dmk-maptabs');
     [['迷宫', '迷宫'], ['世界', '世界']].forEach(function (pair) {
       const b = 元素('button', 'dmk-sub', pair[1]);
       b.setAttribute('aria-selected', String(状态.地图视图 === pair[0]));
       b.addEventListener('click', function () {
         状态.地图视图 = pair[0];
+        状态.地图缩放 = 100;
         状态.选中地点 = null;
         渲染();
       });
       切.appendChild(b);
     });
-    图头.appendChild(切);
+    图工具.appendChild(切);
+    图头.appendChild(图工具);
     图壳.appendChild(图头);
 
     const 图 = isMaze ? 地图配置.迷宫 : 地图配置.世界;
     const wrap = 元素('div', 'dmk-mapwrap' + (isMaze ? ' is-maze' : ''));
+    const inner = 元素('div', 'dmk-map-inner');
+    inner.style.width = 状态.地图缩放 + '%';
     const img = 元素('img');
     img.alt = isMaze ? '迷宫剖面' : '世界地图';
     img.loading = 'eager';
+    img.draggable = false;
     const 候选 = [图.路径].concat(图.备用 || []);
     let 第几张 = 0;
     img.addEventListener('error', function () {
       第几张 += 1;
       if (第几张 < 候选.length) { img.src = 取图地址(候选[第几张]); return; }
-      if (img.parentNode) wrap.removeChild(img);
-      wrap.appendChild(元素('div', 'dmk-diag', '底图加载失败。检查网络或图床上的 world.webp / maze.webp。'));
+      if (img.parentNode) img.parentNode.removeChild(img);
+      inner.appendChild(元素('div', 'dmk-diag', '底图加载失败。检查网络或图床上的 world.webp / maze.webp。'));
     });
     img.src = 取图地址(候选[0]);
-    wrap.appendChild(img);
+    inner.appendChild(img);
+
+    function 设缩放(新值) {
+      const v = Math.max(100, Math.min(400, Math.round(新值)));
+      const 旧W = wrap.scrollWidth || 1, 旧H = wrap.scrollHeight || 1;
+      const cx = wrap.clientWidth ? (wrap.scrollLeft + wrap.clientWidth / 2) / 旧W : 0.5;
+      const cy = wrap.clientHeight ? (wrap.scrollTop + wrap.clientHeight / 2) / 旧H : 0.5;
+      状态.地图缩放 = v;
+      inner.style.width = v + '%';
+      缩放值.textContent = v + '%';
+      缩小钮.disabled = v <= 100;
+      放大钮.disabled = v >= 400;
+      复位钮.disabled = v === 100;
+      const 居中 = function () {
+        if (v === 100) { wrap.scrollLeft = 0; wrap.scrollTop = 0; return; }
+        wrap.scrollLeft = Math.max(0, cx * (wrap.scrollWidth || 0) - wrap.clientWidth / 2);
+        wrap.scrollTop = Math.max(0, cy * (wrap.scrollHeight || 0) - wrap.clientHeight / 2);
+      };
+      if (typeof win.requestAnimationFrame === 'function') win.requestAnimationFrame(居中);
+      else setTimeout(居中, 0);
+    }
+    缩小钮.disabled = 状态.地图缩放 <= 100;
+    放大钮.disabled = 状态.地图缩放 >= 400;
+    复位钮.disabled = 状态.地图缩放 === 100;
+    缩小钮.addEventListener('click', function (e) { e.stopPropagation(); 设缩放(状态.地图缩放 - 25); });
+    放大钮.addEventListener('click', function (e) { e.stopPropagation(); 设缩放(状态.地图缩放 + 25); });
+    复位钮.addEventListener('click', function (e) { e.stopPropagation(); 设缩放(100); });
+    wrap.addEventListener('wheel', function (e) {
+      if (e.ctrlKey) return;
+      if (e.deltaY > 0 && 状态.地图缩放 <= 100) return;
+      e.preventDefault();
+      e.stopPropagation();
+      设缩放(状态.地图缩放 + (e.deltaY < 0 ? 25 : -25));
+    }, { passive: false });
+    let 捏距 = 0;
+    wrap.addEventListener('touchstart', function (e) {
+      if (e.touches && e.touches.length === 2) {
+        捏距 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      }
+    }, { passive: false });
+    wrap.addEventListener('touchmove', function (e) {
+      if (e.touches && e.touches.length === 2 && 捏距 > 0) {
+        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        const delta = (d - 捏距) / 捏距 * 100;
+        if (Math.abs(delta) > 4) {
+          e.preventDefault();
+          设缩放(状态.地图缩放 + delta);
+          捏距 = d;
+        }
+      }
+    }, { passive: false });
+    wrap.addEventListener('touchend', function () { 捏距 = 0; });
 
     /* 默认选中当前所在点/层 */
     function 默认选中() {
@@ -991,7 +1107,7 @@ export function 挂载() {
           状态.选中地点 = { 名: band.名, 说明: '对应深度：' + String(band.深度), 魔物: band.魔物 || '' };
           刷详情(状态.选中地点);
         });
-        wrap.appendChild(btn);
+        inner.appendChild(btn);
       });
     } else {
       地图配置.世界.节点.forEach(function (n) {
@@ -1004,11 +1120,12 @@ export function 挂载() {
           状态.选中地点 = { 名: n.id, 说明: n.注 || '', 魔物: '' };
           刷详情(状态.选中地点);
         });
-        wrap.appendChild(dot);
+        inner.appendChild(dot);
       });
     }
 
     刷详情(默认选中());
+    wrap.appendChild(inner);
     图壳.appendChild(wrap);
     上.appendChild(图壳);
     上.appendChild(详情);
@@ -1327,8 +1444,54 @@ export function 挂载() {
     设置主题Btn = null;
   }
 
-  /* ---- 订阅与对外 API ---- */
-  const 取消订阅 = 交互.订阅刷新(function () { if (状态.开) 渲染(); });
+  /* ---- 订阅与双层生命周期（CHAT_CHANGED 隐藏/恢复 + pagehide/unload 彻底销毁） ---- */
+  const 取消订阅 = 交互.订阅刷新(function () { if (状态.开 && !已隐藏 && !已销毁) 渲染(); });
+
+  let 挂载角色键 = 读当前角色键(win);
+  let 切聊解绑 = null;
+  let 切聊重试计时 = null;
+  let 切聊重试次数 = 0;
+
+  function 设可见(可见) {
+    if (已销毁) return;
+    已隐藏 = !可见;
+    root.style.display = 可见 ? '' : 'none';
+    if (!可见) {
+      if (状态.开) 开合(false);
+      else 关设置();
+    } else {
+      摆放();
+      if (状态.开) 渲染();
+    }
+  }
+
+  function 绑切聊() {
+    if (已销毁 || 切聊解绑) return;
+    const ev = (typeof tavern_events !== 'undefined' && tavern_events) || win.tavern_events;
+    if (typeof eventOn !== 'function' || !ev || !ev.CHAT_CHANGED) {
+      if (切聊重试次数 < 20) {
+        切聊重试次数 += 1;
+        切聊重试计时 = setTimeout(绑切聊, 500);
+      }
+      return;
+    }
+    try {
+      const r = eventOn(ev.CHAT_CHANGED, function () {
+        if (已销毁) return;
+        const 当前 = 读当前角色键(win);
+        if (当前 === undefined) return;
+        if (!挂载角色键 && 当前) { 挂载角色键 = 当前; 设可见(true); return; }
+        if (挂载角色键) 设可见(当前 === 挂载角色键);
+      });
+      切聊解绑 = function () { if (r && typeof r.stop === 'function') r.stop(); };
+    } catch (e) { /* 忽略 */ }
+  }
+  绑切聊();
+
+  const 自身窗 = typeof window !== 'undefined' ? window : win;
+  const 卸载处理 = function () { if (!已销毁) api.销毁(); };
+  try { 自身窗.addEventListener('pagehide', 卸载处理, { once: true }); } catch (e) { /* 忽略 */ }
+  try { 自身窗.addEventListener('unload', 卸载处理, { once: true }); } catch (e) { /* 忽略 */ }
 
   const api = {
     开: function () { 开合(true); },
@@ -1337,11 +1500,22 @@ export function 挂载() {
     刷新: 渲染,
     状态: 状态,
     销毁: function () {
+      if (已销毁) return;
+      已销毁 = true;
       try { 取消订阅(); } catch (e) { /* 忽略 */ }
+      try { clearTimeout(切聊重试计时); 切聊重试计时 = null; } catch (e) { /* 忽略 */ }
+      try { if (切聊解绑) { 切聊解绑(); 切聊解绑 = null; } } catch (e) { /* 忽略 */ }
       try { clearTimeout(缩放计时); if (缩放处理) win.removeEventListener('resize', 缩放处理); } catch (e) { /* 忽略 */ }
       try { win.removeEventListener('mz-shell-close', 互斥关); } catch (e) { /* 忽略 */ }
       try { win.removeEventListener('mz-theme-change', 同步主题); } catch (e) { /* 忽略 */ }
+      try { doc.removeEventListener('keydown', 键盘关处理); } catch (e) { /* 忽略 */ }
+      try { 自身窗.removeEventListener('pagehide', 卸载处理); } catch (e) { /* 忽略 */ }
+      try { 自身窗.removeEventListener('unload', 卸载处理); } catch (e) { /* 忽略 */ }
       关设置();
+      try {
+        const 提示 = doc.querySelector('.dmk-toast');
+        if (提示 && 提示.parentNode) 提示.parentNode.removeChild(提示);
+      } catch (e) { /* 忽略 */ }
       if (root.parentNode) root.parentNode.removeChild(root);
       try { delete win.__DMK_SHELL__; } catch (e) { win.__DMK_SHELL__ = undefined; }
       单例 = null;
