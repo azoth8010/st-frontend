@@ -76,15 +76,15 @@ const 样式 = `
   opacity:0;transition:opacity 180ms ease}
 .dmk-wm.dmk-on{opacity:1}
 
-/* ===== 主舞台（无固定 700px 死高，随内容收放） ===== */
-.dmk-drawer{position:fixed;top:50%;left:50%;
+/* ===== 主舞台（无固定 700px 死高，随内容收放；inset:0 + margin:auto 免 transform 半像素模糊） ===== */
+.dmk-drawer{position:fixed;inset:0;margin:auto;
   width:min(1040px,calc(100vw - 148px));
+  height:fit-content;
   max-height:calc(100vh - 56px);max-height:calc(100dvh - 56px);
   display:flex;flex-direction:column;gap:12px;color:var(--ink);
   opacity:0;visibility:hidden;pointer-events:none;
-  transform:translate(-50%,-50%) scale(.985);
-  transition:opacity 160ms ease,transform 160ms ease,visibility 160ms}
-.dmk-drawer.dmk-on{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
+  transition:opacity 160ms ease,visibility 160ms}
+.dmk-drawer.dmk-on{opacity:1;visibility:visible;pointer-events:auto}
 
 /* ===== 顶部无标题：浮空斜切缎带 + 日/夜/齿轮/关闭 ===== */
 .dmk-top{display:flex;align-items:flex-end;gap:10px;border-bottom:1px solid var(--hairline-strong);
@@ -285,12 +285,11 @@ const 样式 = `
 .dmk-who{display:flex;gap:16px;padding:14px 16px;background:var(--slip);box-shadow:var(--panel-shadow);
   border:1px solid var(--slip-border);border-left:4px solid var(--teal);align-items:center}
 .dmk-who.is-here{border-left-color:var(--crimson)}
-.dmk-avatar{width:68px;height:78px;flex:0 0 68px;background:var(--ribbon);color:var(--ribbon-ink);
+.dmk-avatar{width:78px;height:84px;flex:0 0 78px;background:var(--ribbon);color:var(--ribbon-ink);
   display:flex;align-items:center;justify-content:center;font:700 24px var(--serif);
-  clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);overflow:hidden;position:relative}
-.dmk-avatar::after{content:"";position:absolute;inset:0;pointer-events:none;
-  box-shadow:inset -3px 0 0 var(--teal),inset 3px 0 0 var(--teal);opacity:.65}
-.dmk-who.is-here .dmk-avatar::after{box-shadow:inset -3px 0 0 var(--crimson),inset 3px 0 0 var(--crimson);opacity:.9}
+  border-left:3px solid var(--teal);border-right:3px solid var(--teal);
+  overflow:hidden;position:relative}
+.dmk-who.is-here .dmk-avatar{border-left-color:var(--crimson);border-right-color:var(--crimson)}
 .dmk-avatar img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block}
 .dmk-who .info{flex:1;min-width:0}
 .dmk-who .nm{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
@@ -351,7 +350,7 @@ const 样式 = `
 
 /* ===== 手机端（<760px）：无边框铺满 + 顶栏 5 导航 + 分块切换免长滚 ===== */
 @media(max-width:759px){
-  .dmk-drawer{width:100vw;height:100vh;height:100dvh;max-height:none;top:0;left:0;
+  .dmk-drawer{width:100vw;height:100vh;height:100dvh;max-height:none;inset:0;margin:0;
     transform:none;gap:8px;
     padding:max(10px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px))
             max(10px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
@@ -373,7 +372,7 @@ const 样式 = `
   .dmk-hide-m{display:none !important}
   .dmk-pl{grid-template-columns:1fr;grid-template-rows:auto;
     grid-template-areas:"id" "stats" "ail" "right";gap:14px}
-  .dmk-avatar{width:58px;height:68px;flex:0 0 58px}
+  .dmk-avatar{width:66px;height:70px;flex:0 0 66px}
   .dmk-bag-grid,.dmk-wd-top,.dmk-wd-info,.dmk-rel-grid,.dmk-ck-top{
     grid-template-columns:1fr;gap:16px}
   .dmk-wd-info{margin-top:0;padding-top:0;border-top:0}
