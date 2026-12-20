@@ -276,9 +276,7 @@ const 样式 = `
 .dmk-avatar::after{content:"";position:absolute;inset:0;pointer-events:none;
   box-shadow:inset -3px 0 0 var(--teal),inset 3px 0 0 var(--teal);opacity:.65}
 .dmk-who.is-here .dmk-avatar::after{box-shadow:inset -3px 0 0 var(--crimson),inset 3px 0 0 var(--crimson);opacity:.9}
-.dmk-avatar img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block;
-  filter:var(--avatar-filter-idle);transition:filter 160ms ease}
-.dmk-who.is-here .dmk-avatar img{filter:var(--avatar-filter-here)}
+.dmk-avatar img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block}
 .dmk-who .info{flex:1;min-width:0}
 .dmk-who .nm{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
   font:700 16px var(--serif)}
@@ -319,6 +317,7 @@ const 样式 = `
 
 /* ===== 设置覆盖层 ===== */
 .dmk-set{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147483645;
+  pointer-events:auto;
   width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 48px);overflow:auto;
   background:var(--slip);color:var(--ink);border-top:4px solid var(--crimson);
   box-shadow:var(--panel-shadow);display:none;flex-direction:column}
@@ -614,7 +613,10 @@ export function 挂载() {
   try { win.addEventListener('mz-shell-close', 互斥关); } catch (e) { /* 忽略 */ }
   try { win.addEventListener('mz-theme-change', 同步主题); } catch (e) { /* 忽略 */ }
 
-  scrim.addEventListener('click', function () { 开合(false); });
+  scrim.addEventListener('click', function () {
+    if (设置层) { 关设置(); return; }
+    开合(false);
+  });
   close.addEventListener('click', function () { 开合(false); });
   doc.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && 状态.开) { e.stopPropagation(); 开合(false); }
