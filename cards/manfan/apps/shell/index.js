@@ -1334,9 +1334,9 @@ export function 挂载() {
 
       const 可做 = 交互.可做原作菜(食材, 交互.做法清单);
       const 能做 = 元素('section', 'dmk-zone');
-      能做.appendChild(标头('现在能做', '点选即填 · ' + 可做.length + ' 道'));
+      能做.appendChild(标头('原作菜推荐', '点选即填 · ' + 可做.length + ' 道（也可自由搭配原创菜）'));
       if (!可做.length) {
-        能做.appendChild(元素('div', 'dmk-empty', '背包里的食材还凑不出一道原作菜。'));
+        能做.appendChild(元素('div', 'dmk-empty', '背包里的食材还凑不出一道原作菜，仍可在灶台自由搭配原创菜。'));
       } else {
         可做.forEach(function (x) {
           const btn = 元素('button', 'dmk-can');
@@ -1377,10 +1377,12 @@ export function 挂载() {
 
     const 原创 = s.料理.图鉴.原创 || {};
     const 创名 = Object.keys(原创);
-    if (创名.length) {
-      const 创区 = 元素('div', 'dmk-zone');
-      创区.style.marginTop = '20px';
-      创区.appendChild(标头('原创菜', 创名.length + ' 道'));
+    const 创区 = 元素('div', 'dmk-zone');
+    创区.style.marginTop = '20px';
+    创区.appendChild(标头('原创菜', 创名.length + ' 道'));
+    if (!创名.length) {
+      创区.appendChild(元素('div', 'dmk-empty', '还没做出原创菜。在灶台自由搭配主材、辅材与做法即可收录（最多 20 道）。'));
+    } else {
       创名.forEach(function (k) {
         const it = 原创[k] || {};
         const 配方 = it.配方 || {};
@@ -1394,8 +1396,8 @@ export function 挂载() {
         if (it.firstDate) 段.push('首作 ' + it.firstDate);
         创区.appendChild(行(k, 段.join(' · ')));
       });
-      图区.appendChild(创区);
     }
+    图区.appendChild(创区);
     body.appendChild(图区);
   }
 

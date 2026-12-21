@@ -278,7 +278,7 @@ ok('关系页未混入委托', !文关.includes('清理广场史莱姆'));
 /* 料理页（灶台 + 可点回填 + 动态 26 道图鉴槽） */
 tabs[4].click();
 const 文料 = 全文(bodyEl);
-ok('料理页列出灶台与现在能做', 文料.includes('灶台') && 文料.includes('现在能做') && 文料.includes('大蝎子与走路菇水炊'));
+ok('料理页列出灶台与原作菜推荐', 文料.includes('灶台') && 文料.includes('原作菜推荐') && 文料.includes('大蝎子与走路菇水炊'));
 ok('动态原作菜单图鉴含 26 格', 遍历(root, (n) => /^dmk-dish(\s|$)/.test(String(n.className)), []).length === 26, 遍历(root, (n) => /^dmk-dish(\s|$)/.test(String(n.className)), []).length);
 ok('已做成菜品高亮标出', 文料.includes('烤走路菇') && 文料.includes('2★'));
 ok('原创菜显示星级、配方、辅材、次数与首次日期',
