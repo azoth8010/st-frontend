@@ -1378,11 +1378,23 @@ export function 挂载() {
     const 原创 = s.料理.图鉴.原创 || {};
     const 创名 = Object.keys(原创);
     if (创名.length) {
-      图区.appendChild(标头('原创菜', 创名.length + ' 道'));
+      const 创区 = 元素('div', 'dmk-zone');
+      创区.style.marginTop = '20px';
+      创区.appendChild(标头('原创菜', 创名.length + ' 道'));
       创名.forEach(function (k) {
         const it = 原创[k] || {};
-        图区.appendChild(行(k, (it.配方 && it.配方.主材 ? it.配方.主材 + ' · ' + it.配方.做法 + '　' : '') + '做过 ' + (it.times || 0) + ' 次'));
+        const 配方 = it.配方 || {};
+        const 段 = [];
+        if (it.best) 段.push(it.best + '★');
+        if (配方.主材) {
+          const 辅 = Array.isArray(配方.辅材) && 配方.辅材.length ? '（辅：' + 配方.辅材.join('、') + '）' : '';
+          段.push(配方.主材 + (配方.做法 ? ' · ' + 配方.做法 : '') + 辅);
+        }
+        段.push('做过 ' + (it.times || 0) + ' 次');
+        if (it.firstDate) 段.push('首作 ' + it.firstDate);
+        创区.appendChild(行(k, 段.join(' · ')));
       });
+      图区.appendChild(创区);
     }
     body.appendChild(图区);
   }
