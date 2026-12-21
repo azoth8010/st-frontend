@@ -1381,7 +1381,7 @@ export function 挂载() {
     创区.style.marginTop = '20px';
     创区.appendChild(标头('原创菜', 创名.length + ' 道'));
     if (!创名.length) {
-      创区.appendChild(元素('div', 'dmk-empty', '还没做出原创菜。在灶台自由搭配主材、辅材与做法即可收录（最多 20 道）。'));
+      创区.appendChild(元素('div', 'dmk-empty', '还没做出原创菜。在灶台自由搭配主材、辅材与做法即可收录（最多 999 道）。'));
     } else {
       创名.forEach(function (k) {
         const it = 原创[k] || {};
