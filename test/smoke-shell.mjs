@@ -281,6 +281,17 @@ const 文料 = 全文(bodyEl);
 ok('料理页列出灶台与原作菜推荐', 文料.includes('灶台') && 文料.includes('原作菜推荐') && 文料.includes('大蝎子与走路菇水炊'));
 ok('动态原作菜单图鉴含 26 格', 遍历(root, (n) => /^dmk-dish(\s|$)/.test(String(n.className)), []).length === 26, 遍历(root, (n) => /^dmk-dish(\s|$)/.test(String(n.className)), []).length);
 ok('已做成菜品高亮标出', 文料.includes('烤走路菇') && 文料.includes('2★'));
+const 菜格 = 遍历(root, (n) => /^dmk-dish(\s|$)/.test(String(n.className)), []);
+const 已解锁图 = 遍历(root, (n) => n.tagName === 'IMG' && String(n.src).includes('-s.webp'), []);
+ok('仅已解锁菜品加载 -s.webp 缩略图', 已解锁图.length === 1 && String(已解锁图[0].src).includes('grilled-walking-mushroom-s.webp'), 已解锁图.map((x) => x.src));
+const 已解锁钮 = 菜格.filter((n) => String(n.className).includes('done'))[0];
+已解锁钮.click();
+const 灯箱 = 遍历(root, (n) => String(n.className) === 'dmk-lightbox', []);
+const 灯箱图 = 灯箱.length ? 遍历(灯箱[0], (n) => n.tagName === 'IMG', []) : [];
+ok('点击已解锁菜品打开原图灯箱', 灯箱.length === 1 && 灯箱图.length === 1 && String(灯箱图[0].src).includes('grilled-walking-mushroom.webp') && !String(灯箱图[0].src).includes('-s.webp'), 灯箱图.map((x) => x.src));
+const 灯箱关 = 灯箱.length ? 遍历(灯箱[0], (n) => n.getAttribute && n.getAttribute('aria-label') === '关闭大图', [])[0] : null;
+if (灯箱关) 灯箱关.click();
+ok('关闭大图灯箱后移除节点', 遍历(root, (n) => String(n.className) === 'dmk-lightbox', []).length === 0);
 ok('原创菜显示星级、配方、辅材、次数与首次日期',
   文料.includes('原创菜') && 文料.includes('煮史莱姆') && 文料.includes('3★') &&
   文料.includes('史莱姆 · 煮（辅：盐）') && 文料.includes('做过 2 次') && 文料.includes('首作 514年3月2日'),

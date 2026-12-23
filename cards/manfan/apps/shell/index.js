@@ -14,7 +14,7 @@
 import { 格式化时刻, 格式化位置, 深度名 } from '../../adapter.js';
 import { 样式Token } from '../_shared/tokens.js';
 import * as 交互 from '../_shared/interaction.js';
-import { 地图配置, 取图地址, 头像地址 } from '../../map-config.js';
+import { 地图配置, 取图地址, 头像地址, 菜缩略图地址, 菜原图地址 } from '../../map-config.js';
 import { 骰子已开, 设骰子开关, 挂载骰子 } from '../../dice.js';
 
 const 根ID = 'dmk-root';
@@ -76,11 +76,11 @@ const 样式 = `
   opacity:0;transition:opacity 180ms ease}
 .dmk-wm.dmk-on{opacity:1}
 
-/* ===== 主舞台（无固定 700px 死高，随内容收放；inset:0 + margin:auto 免 transform 半像素模糊） ===== */
+/* ===== 主舞台（固定视口高度防切页签顶栏上下跳；inset:0 + margin:auto 免 transform 半像素模糊） ===== */
 .dmk-drawer{position:fixed;inset:0;margin:auto;
   width:min(1040px,calc(100vw - 148px));
-  height:fit-content;
-  max-height:calc(100vh - 56px);max-height:calc(100dvh - 56px);
+  height:min(760px,calc(100vh - 56px));
+  height:min(760px,calc(100dvh - 56px));
   display:flex;flex-direction:column;gap:12px;color:var(--ink);
   opacity:0;visibility:hidden;pointer-events:none;
   transition:opacity 160ms ease,visibility 160ms}
@@ -122,7 +122,7 @@ const 样式 = `
 .dmk-gm span{font:600 13.5px/1.55 var(--serif);color:var(--ink);word-break:break-word}
 
 /* ===== 正文滚动画布（4px 细滚动条） ===== */
-.dmk-body{overflow-y:auto;overflow-x:hidden;padding:6px 6px 14px;min-height:0;
+.dmk-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 6px 14px;min-height:0;
   scrollbar-width:thin;scrollbar-color:var(--crimson) transparent}
 .dmk-body::-webkit-scrollbar{width:4px;height:4px}
 .dmk-body::-webkit-scrollbar-thumb{background:var(--crimson);border-radius:2px}
@@ -161,12 +161,16 @@ const 样式 = `
 .dmk-empty{padding:16px 6px;font-size:13.5px;color:var(--ink-3);line-height:1.7}
 
 /* ===== 1. 玩家：非对称三栏 ===== */
-.dmk-pl{display:grid;grid-template-columns:1fr 1.08fr 1fr;grid-template-rows:auto 1fr;
+.dmk-pl{display:grid;grid-template-columns:1fr 1.12fr 1fr;grid-template-rows:auto 1fr;
   grid-template-areas:"id stats right" "ail stats right";gap:14px 24px;align-items:start}
 .dmk-pl-id{grid-area:id}
 .dmk-pl-ail{grid-area:ail}
-.dmk-pl-stats{grid-area:stats}
+.dmk-pl-stats{grid-area:stats;align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
 .dmk-pl-right{grid-area:right;display:flex;flex-direction:column;gap:18px}
+.dmk-stat-meta{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  padding:8px 10px;background:var(--tint);border-left:3px solid var(--crimson);
+  font:600 12px var(--serif);color:var(--ink-2)}
+.dmk-stat-meta b{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}
 
 .dmk-vt-list{display:flex;flex-direction:column;gap:9px;margin-top:12px;padding-top:12px;
   border-top:1px dashed var(--hairline-strong)}
@@ -191,14 +195,14 @@ const 样式 = `
 .dmk-chip>*{transform:skewX(8deg)}
 .dmk-chip .cp,.dmk-chip .cr{font-weight:400;opacity:.92;font-size:11px}
 
-.dmk-radar{display:flex;justify-content:center;padding:4px 0 8px}
-.dmk-radar svg{display:block;width:100%;max-width:252px;height:auto}
+.dmk-radar{display:flex;justify-content:center;align-items:center;flex:1;padding:6px 0}
+.dmk-radar svg{display:block;width:100%;max-width:296px;height:auto}
 .dmk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
   padding-top:10px;border-top:1px solid var(--hairline)}
-.dmk-cell{padding:6px 4px;display:flex;align-items:baseline;justify-content:center;gap:5px;
+.dmk-cell{padding:8px 6px;display:flex;align-items:baseline;justify-content:center;gap:6px;
   background:var(--tint);border-bottom:2px solid var(--hairline-strong)}
 .dmk-cell .n{font:600 11.5px var(--serif);color:var(--ink-3)}
-.dmk-cell .q{font:700 18px/1.2 var(--serif);color:var(--ink);font-variant-numeric:tabular-nums}
+.dmk-cell .q{font:700 19px/1.2 var(--serif);color:var(--ink);font-variant-numeric:tabular-nums}
 
 .dmk-tag{font-size:11px;padding:1px 6px;border:1px solid var(--hairline-strong);color:var(--ink-2);margin-left:4px}
 .dmk-mile{display:flex;align-items:baseline;gap:8px;padding:6px 2px;
@@ -212,10 +216,25 @@ const 样式 = `
   transform:rotate(-3deg);white-space:nowrap}
 
 /* ===== 2. 背包（与料理独立） ===== */
-.dmk-bag-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:26px;align-items:start}
+.dmk-bag-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:24px;align-items:start}
+.dmk-bag-list{display:flex;flex-direction:column;gap:8px}
+.dmk-item{display:flex;align-items:center;gap:12px;padding:9px 12px;
+  background:var(--slip);border:1px solid var(--slip-border);border-left:4px solid var(--hairline-strong);
+  box-shadow:0 4px 12px -10px rgba(0,0,0,.35)}
+.dmk-item[data-type="装备"]{border-left-color:var(--crimson)}
+.dmk-item[data-type="消耗品"]{border-left-color:var(--teal)}
+.dmk-item[data-type="食材"]{border-left-color:var(--gold)}
+.dmk-item .nm{flex:1;font:600 14.5px var(--serif);color:var(--ink);display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.dmk-item .tp{font:600 11px var(--serif);color:var(--ink-3);padding:1px 6px;border:1px solid var(--hairline);white-space:nowrap}
+.dmk-item .qt{font:700 14.5px var(--serif);color:var(--crimson);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dmk-bag-gold{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;
+  padding:10px 12px;background:var(--tint);border-top:2px solid var(--gold)}
+.dmk-bag-gold .k{font:700 12px var(--serif);color:var(--ink-2);letter-spacing:.1em}
+.dmk-bag-gold .val{font:900 22px/1 var(--serif);color:var(--crimson);font-variant-numeric:tabular-nums}
+.dmk-bag-act{margin-top:12px;width:100%}
 
 /* ===== 3. 世界（默认迷宫剖面；前往与编年/传闻/委托彻底分离） ===== */
-.dmk-wd-top{display:grid;grid-template-columns:1.45fr 1fr;gap:24px;align-items:start}
+.dmk-wd-top{display:grid;grid-template-columns:1.45fr 1fr;gap:22px;align-items:stretch}
 .dmk-map-shell{background:var(--slip);padding:10px;box-shadow:var(--panel-shadow);border:1px solid var(--hairline-strong)}
 .dmk-map-shell .dmk-rh{flex-wrap:wrap;gap:6px 8px;padding-bottom:6px}
 .dmk-maptools{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
@@ -230,7 +249,7 @@ const 样式 = `
 .dmk-mapwrap{position:relative;width:100%;aspect-ratio:4/3;background:var(--tint);overflow:auto;
   overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   scrollbar-width:thin;scrollbar-color:var(--hairline-strong) transparent}
-.dmk-mapwrap.is-maze{aspect-ratio:2/3;max-height:56vh;max-height:56dvh;width:auto;max-width:100%;margin:0 auto}
+.dmk-mapwrap.is-maze{aspect-ratio:2/3;max-height:min(45dvh,420px);width:auto;max-width:100%;margin:0 auto}
 .dmk-map-inner{position:relative;width:100%;min-width:100%;line-height:0;transition:width 140ms ease-out}
 .dmk-map-inner img{width:100%;height:auto;display:block;filter:var(--map-filter);
   pointer-events:none;user-select:none;-webkit-user-select:none}
@@ -258,8 +277,8 @@ const 样式 = `
   padding:2px 11px;min-height:28px;font:700 12px var(--serif);cursor:pointer;transform:skewX(-10deg)}
 .dmk-sub[aria-selected="true"]{background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
 
-.dmk-wd-info{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:22px;margin-top:22px;
-  padding-top:18px;border-top:1px solid var(--hairline-strong);align-items:start}
+.dmk-wd-info{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:20px;margin-top:16px;
+  padding-top:14px;border-top:1px solid var(--hairline-strong);align-items:start}
 .dmk-quote{padding:8px 0 8px 11px;border-left:3px solid var(--gold);margin-bottom:8px;
   font:500 13.5px/1.65 var(--serif);color:var(--ink);word-break:break-word}
 .dmk-quote:last-child{margin-bottom:0}
@@ -269,8 +288,11 @@ const 样式 = `
 .dmk-quest .t{display:flex;justify-content:space-between;align-items:baseline;font:700 14px var(--serif);gap:8px}
 .dmk-quest .s{font-size:12.5px;color:var(--ink-2);margin-top:4px;line-height:1.55}
 
-.dmk-detail p{margin:0 0 10px;font:500 14px/1.75 var(--serif);color:var(--ink-2)}
-.dmk-detail .mob{margin:0 0 16px;font-size:12.5px;color:var(--ink-3);line-height:1.6}
+.dmk-detail{display:flex;flex-direction:column;gap:8px}
+.dmk-detail p{margin:0;font:500 14px/1.75 var(--serif);color:var(--ink-2)}
+.dmk-detail .mob{margin:0;padding:8px 10px;background:var(--tint);border-left:3px solid var(--teal);
+  font-size:12.5px;color:var(--ink-2);line-height:1.6}
+.dmk-detail .dmk-btn{margin-top:auto;align-self:flex-start}
 .dmk-btn{border:0;min-height:40px;padding:9px 22px;background:var(--crimson);color:var(--crimson-ink);
   font:700 14px var(--serif);letter-spacing:.12em;cursor:pointer;
   clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);
@@ -282,9 +304,12 @@ const 样式 = `
 /* ===== 4. 关系（保持原名，不塞委托） ===== */
 .dmk-rel-sec+.dmk-rel-sec{margin-top:20px}
 .dmk-rel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
+.dmk-rel-grid.is-solo{grid-template-columns:minmax(0,560px)}
 .dmk-who{display:flex;gap:16px;padding:14px 16px;background:var(--slip);box-shadow:var(--panel-shadow);
   border:1px solid var(--slip-border);border-left:4px solid var(--teal);align-items:center}
 .dmk-who.is-here{border-left-color:var(--crimson)}
+.dmk-here-tag{font:700 10.5px var(--serif);padding:1px 6px;margin-left:6px;transform:skewX(-10deg);
+  background:var(--crimson);color:var(--crimson-ink);vertical-align:middle;white-space:nowrap}
 .dmk-avatar{width:78px;height:84px;flex:0 0 78px;background:var(--ribbon);color:var(--ribbon-ink);
   display:flex;align-items:center;justify-content:center;font:700 24px var(--serif);
   border-left:3px solid var(--teal);border-right:3px solid var(--teal);
@@ -303,10 +328,18 @@ const 样式 = `
 .dmk-ck-top{display:grid;grid-template-columns:1fr 1.15fr;gap:24px;align-items:start}
 .dmk-field{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center;margin-bottom:10px}
 .dmk-field label{font:700 12.5px var(--serif);color:var(--ink-2)}
-.dmk-field select,.dmk-field input{width:100%;min-height:40px;padding:4px 10px;font-size:16px;
-  font-family:var(--serif);border-radius:0;
-  border:1.5px solid var(--hairline-strong);background-color:var(--canvas);color:var(--ink);cursor:pointer}
-.dmk-field input{cursor:text}
+.dmk-field select,.dmk-field input{width:100%;min-height:40px;padding:4px 36px 4px 12px;font-size:15px;
+  font-family:var(--serif);font-weight:600;border-radius:0;
+  border:1.5px solid var(--hairline-strong);border-left:3.5px solid var(--teal);
+  background-color:var(--canvas);color:var(--ink);cursor:pointer;
+  transition:border-color 120ms,background-color 120ms}
+.dmk-field select{appearance:none;-webkit-appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,var(--crimson) 50%),linear-gradient(135deg,var(--crimson) 50%,transparent 50%),linear-gradient(var(--tint),var(--tint));
+  background-position:calc(100% - 17px) 52%,calc(100% - 12px) 52%,100% 0;
+  background-size:5px 5px,5px 5px,32px 100%;
+  background-repeat:no-repeat}
+.dmk-field input{padding-right:12px;cursor:text}
+.dmk-field select:hover{border-color:var(--crimson);background-color:var(--slip)}
 .dmk-field select:focus,.dmk-field input:focus{border-color:var(--crimson);outline:2px solid rgba(207,31,60,.28);outline-offset:0;background-color:var(--slip)}
 .dmk-cook-preview{margin:12px 0;padding:9px 12px;border-left:3.5px solid var(--crimson);
   background:var(--tint);font-size:13px;line-height:1.65;word-break:break-word}
@@ -320,14 +353,38 @@ const 样式 = `
 .dmk-can span{font-size:12px;color:var(--ink-3)}
 .dmk-can em{font:700 12px var(--serif);color:var(--crimson);font-style:normal;white-space:nowrap}
 
-.dmk-dish-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 18px}
-.dmk-dish{display:flex;gap:7px;align-items:baseline;padding:7px 2px;
-  border-bottom:1px dashed var(--hairline);font-size:13px}
-.dmk-dish .no{font:700 11px var(--serif);color:var(--ink-3);min-width:20px;font-variant-numeric:tabular-nums}
-.dmk-dish .nm{flex:1;color:var(--ink-3);line-height:1.4}
-.dmk-dish.done .no{color:var(--crimson)}
+.dmk-dish-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;align-items:stretch}
+.dmk-dish{display:flex;align-items:center;gap:9px;padding:6px 10px 6px 8px;min-height:54px;
+  background:var(--tint);border:1px solid var(--hairline);border-left:3px solid var(--hairline-strong);
+  overflow:hidden;font-size:12.5px;box-sizing:border-box;text-align:left}
+.dmk-dish.done{background:var(--slip);border-color:var(--hairline-strong);border-left-color:var(--crimson);
+  box-shadow:0 4px 12px -10px rgba(0,0,0,.35);cursor:pointer;color:inherit;padding-left:6px;
+  transition:transform 120ms ease,border-color 120ms ease}
+.dmk-dish.done:hover{transform:translateY(-1px);border-color:var(--crimson)}
+.dmk-dish-pic{position:relative;width:54px;height:40px;flex:0 0 54px;background:var(--tint);
+  overflow:hidden;display:block;border:1px solid var(--hairline-strong)}
+.dmk-dish-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.dmk-dish-pic.is-err{display:none}
+.dmk-dish-meta{display:flex;align-items:center;gap:6px;flex:1;min-width:0;box-sizing:border-box}
+.dmk-dish .no{font:700 11px var(--serif);color:var(--ink-3);min-width:19px;font-variant-numeric:tabular-nums;flex:0 0 auto}
+.dmk-dish .nm{flex:1;min-width:0;color:var(--ink-3);line-height:1.35;overflow-wrap:anywhere}
+.dmk-dish.done .no{display:none}
 .dmk-dish.done .nm{color:var(--ink);font-weight:700}
-.dmk-dish .st{color:var(--ok);font-size:11.5px;font-weight:700;white-space:nowrap}
+.dmk-dish .st{color:var(--ok);font-size:11.5px;font-weight:700;white-space:nowrap;flex:0 0 auto}
+
+/* ===== 料理 CG 大图灯箱 ===== */
+.dmk-lightbox{position:fixed;inset:0;z-index:2147483646;pointer-events:auto;
+  display:flex;align-items:center;justify-content:center;padding:24px;
+  background:rgba(12,18,22,.86);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.dmk-lb-card{position:relative;max-width:min(820px,94vw);max-height:90dvh;display:flex;flex-direction:column;
+  background:var(--slip);color:var(--ink);border:1.5px solid var(--crimson);box-shadow:var(--panel-shadow);overflow:hidden}
+.dmk-lb-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 14px;background:var(--ribbon);color:var(--ribbon-ink)}
+.dmk-lb-hd b{font:700 15px var(--serif);letter-spacing:.08em}
+.dmk-lb-hd small{font:600 12px var(--serif);opacity:.85;margin-left:8px}
+.dmk-lb-img{overflow:auto;display:flex;align-items:center;justify-content:center;background:var(--canvas);min-height:180px}
+.dmk-lb-img img{display:block;max-width:100%;max-height:calc(90dvh - 58px);width:auto;height:auto}
+.dmk-lb-err{padding:36px 24px;font:600 13.5px var(--serif);color:var(--ink-3)}
 
 /* ===== 设置覆盖层 ===== */
 .dmk-set{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147483645;
@@ -376,7 +433,10 @@ const 样式 = `
   .dmk-bag-grid,.dmk-wd-top,.dmk-wd-info,.dmk-rel-grid,.dmk-ck-top{
     grid-template-columns:1fr;gap:16px}
   .dmk-wd-info{margin-top:0;padding-top:0;border-top:0}
-  .dmk-dish-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dmk-dish-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .dmk-dish{padding:5px 7px;min-height:48px;gap:6px}
+  .dmk-dish-pic{width:44px;height:36px;flex:0 0 44px}
+  .dmk-rel-grid.is-solo{grid-template-columns:1fr}
   /* 手机端状态页：星盘在异常之上（保持严格 DOM 与视觉顺序） */
   .dmk-m-stack{display:flex;flex-direction:column;gap:16px}
   .dmk-zoom-btn{min-width:30px;height:30px}
@@ -641,6 +701,7 @@ export function 挂载() {
       渲染();
       try { 抽屉.setAttribute('tabindex', '-1'); 抽屉.focus(); } catch (e) { /* 忽略 */ }
     } else {
+      关灯箱();
       关设置();
       状态.滚 = body.scrollTop || 0;
     }
@@ -660,7 +721,12 @@ export function 挂载() {
   });
   close.addEventListener('click', function () { 开合(false); });
   const 键盘关处理 = function (e) {
-    if (!已隐藏 && e.key === 'Escape' && 状态.开) { e.stopPropagation(); 开合(false); }
+    if (!已隐藏 && e.key === 'Escape' && 状态.开) {
+      e.stopPropagation();
+      if (灯箱层) { 关灯箱(); return; }
+      if (设置层) { 关设置(); return; }
+      开合(false);
+    }
   };
   doc.addEventListener('keydown', 键盘关处理);
 
@@ -697,13 +763,13 @@ export function 挂载() {
       const v = Number(属性 && 属性[k]);
       return isFinite(v) ? v : 0;
     });
-    const C = 120, R = 70;
+    const C = 120, R = 78;
     function 点(i, v) {
       const a = (-90 + i * 60) * Math.PI / 180;
       const r = R * Math.max(0, Math.min(100, v)) / 100;
       return [C + Math.cos(a) * r, C + Math.sin(a) * r];
     }
-    let svg = '<svg viewBox="-14 0 268 240" role="img" aria-label="六维属性图">';
+    let svg = '<svg viewBox="-12 4 264 232" role="img" aria-label="六维属性图">';
     [25, 50, 75, 100].forEach(function (lv) {
       const pts = 轴.map(function (_, i) { const q = 点(i, lv); return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ');
       svg += '<polygon points="' + pts + '" fill="none" stroke="var(' + (lv === 100 ? '--hairline-strong' : '--hairline') + ')" stroke-width="1"/>';
@@ -713,18 +779,17 @@ export function 挂载() {
       svg += '<line x1="' + C + '" y1="' + C + '" x2="' + q[0].toFixed(1) + '" y2="' + q[1].toFixed(1) + '" stroke="var(--hairline)" stroke-width="1"/>';
     });
     const poly = 值.map(function (v, i) { const q = 点(i, v); return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ');
-    svg += '<polygon points="' + poly + '" fill="rgba(207,31,60,.18)" stroke="var(--crimson)" stroke-width="2"/>';
+    svg += '<polygon points="' + poly + '" fill="rgba(207,31,60,.20)" stroke="var(--crimson)" stroke-width="2.2"/>';
     值.forEach(function (v, i) {
       const q = 点(i, v);
-      svg += '<rect x="' + (q[0] - 3).toFixed(1) + '" y="' + (q[1] - 3).toFixed(1) + '" width="6" height="6" transform="rotate(45 ' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) + ')" fill="var(--crimson)" stroke="var(--slip)" stroke-width="1"/>';
+      svg += '<rect x="' + (q[0] - 3.5).toFixed(1) + '" y="' + (q[1] - 3.5).toFixed(1) + '" width="7" height="7" transform="rotate(45 ' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) + ')" fill="var(--crimson)" stroke="var(--slip)" stroke-width="1"/>';
     });
     轴.forEach(function (k, i) {
       const a = (-90 + i * 60) * Math.PI / 180;
-      const x = C + Math.cos(a) * (R + 25), y = C + Math.sin(a) * (R + 25);
+      const x = C + Math.cos(a) * (R + 20), y = C + Math.sin(a) * (R + 20);
       const anchor = Math.abs(Math.cos(a)) < 0.2 ? 'middle' : (Math.cos(a) > 0 ? 'start' : 'end');
       svg += '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="' + anchor
-        + '" font-size="11.5" font-weight="600" fill="var(--ink-2)">' + k
-        + ' <tspan font-weight="700" fill="var(--ink)">' + 值[i] + '</tspan></text>';
+        + '" font-size="13" font-weight="700" fill="var(--ink)">' + k + '</text>';
     });
     svg += '</svg>';
     const wrap = 元素('div', 'dmk-radar');
@@ -840,18 +905,31 @@ export function 挂载() {
     }
     异栏.appendChild(异区);
 
-    // 中：六维星盘
+    // 中：六维星盘（拉大雷达图，顶点只标名、下方 6 格标大号值，加总值/擅长摘要填实中栏）
     const 中 = 元素('section', 'dmk-slip dmk-pl-stats' + (状态.手机玩家页 !== '状态' ? ' dmk-hide-m' : ''));
-    中.appendChild(标头('六维星盘', '', 'red'));
+    const 属键 = Object.keys(p.属性);
+    let 属总 = 0, 最名 = '', 最值 = -1;
+    属键.forEach(function (k) {
+      const v = Number(p.属性[k]) || 0;
+      属总 += v;
+      if (v > 最值) { 最值 = v; 最名 = k; }
+    });
+    中.appendChild(标头('六维星盘', '合计 ' + 属总, 'red'));
     中.appendChild(雷达(p.属性));
     const g6 = 元素('div', 'dmk-grid');
-    Object.keys(p.属性).forEach(function (k) {
+    属键.forEach(function (k) {
       const c = 元素('div', 'dmk-cell');
       c.appendChild(元素('span', 'n', k));
       c.appendChild(元素('b', 'q', p.属性[k]));
       g6.appendChild(c);
     });
     中.appendChild(g6);
+    if (最名) {
+      const meta = 元素('div', 'dmk-stat-meta');
+      meta.appendChild(元素('span', null, '当前擅长'));
+      meta.appendChild(元素('b', null, 最名 + ' ' + 最值));
+      中.appendChild(meta);
+    }
 
     // 右：装备 + 技能 + 里程碑
     const 右 = 元素('div', 'dmk-pl-right');
@@ -920,16 +998,19 @@ export function 挂载() {
     if (!其他名.length) {
       左.appendChild(元素('div', 'dmk-empty', '没有其他物品'));
     } else {
+      const list = 元素('div', 'dmk-bag-list');
       其他名.forEach(function (k) {
         const it = 包[k] || {};
-        const r = 元素('div', 'dmk-row');
-        const v = 元素('span', 'v', k);
-        if (it.品质) v.appendChild(元素('span', 'dmk-tag', it.品质));
-        r.appendChild(v);
-        if (it.type) r.appendChild(元素('span', 'k', it.type));
-        r.appendChild(元素('span', 'val', '×' + (it.qty || 0)));
-        左.appendChild(r);
+        const r = 元素('div', 'dmk-item');
+        if (it.type) r.setAttribute('data-type', it.type);
+        const nm = 元素('span', 'nm', k);
+        if (it.品质) nm.appendChild(元素('span', 'dmk-tag', it.品质));
+        r.appendChild(nm);
+        if (it.type) r.appendChild(元素('span', 'tp', it.type));
+        r.appendChild(元素('span', 'qt', '×' + (it.qty || 0)));
+        list.appendChild(r);
       });
+      左.appendChild(list);
     }
 
     const 右 = 元素('section', 'dmk-slip');
@@ -937,18 +1018,31 @@ export function 挂载() {
     if (!食材名.length) {
       右.appendChild(元素('div', 'dmk-empty', '背包里没有食材'));
     } else {
+      const flist = 元素('div', 'dmk-bag-list');
       食材名.forEach(function (k) {
         const it = 包[k] || {};
-        const r = 元素('div', 'dmk-row');
-        r.appendChild(元素('span', 'v', k));
-        r.appendChild(元素('span', 'val', '×' + (it.qty || 0)));
-        右.appendChild(r);
+        const r = 元素('div', 'dmk-item');
+        r.setAttribute('data-type', '食材');
+        r.appendChild(元素('span', 'nm', k));
+        r.appendChild(元素('span', 'qt', '×' + (it.qty || 0)));
+        flist.appendChild(r);
       });
+      右.appendChild(flist);
     }
-    const 金 = 元素('div', 'dmk-row');
+    const 金 = 元素('div', 'dmk-bag-gold');
     金.appendChild(元素('span', 'k', '金钱'));
     金.appendChild(元素('span', 'val', s.玩家.金钱 + ' G'));
     右.appendChild(金);
+    if (食材名.length) {
+      const 去灶 = 元素('button', 'dmk-btn dmk-bag-act', '去料理台 →');
+      去灶.addEventListener('click', function () {
+        状态.页 = '料理';
+        存记忆页('料理');
+        body.scrollTop = 0;
+        渲染();
+      });
+      右.appendChild(去灶);
+    }
 
     格.appendChild(左);
     格.appendChild(右);
@@ -1201,13 +1295,14 @@ export function 挂载() {
   }
 
   function 页关系(s) {
-    const 在场 = Object.keys(s.在场 || {});
+    const 在场表 = s.在场 || {};
+    const 在场 = Object.keys(在场表);
     if (在场.length) {
       const sec = 元素('section', 'dmk-rel-sec');
       sec.appendChild(标头('此刻在场', 在场.length + ' 人', 'red'));
-      const g = 元素('div', 'dmk-rel-grid');
+      const g = 元素('div', 'dmk-rel-grid' + (在场.length === 1 ? ' is-solo' : ''));
       在场.forEach(function (k) {
-        const it = s.在场[k] || {};
+        const it = 在场表[k] || {};
         const pInfo = (s.人物 || {})[k];
         const w = 元素('div', 'dmk-who is-here');
         w.appendChild(头像块(k));
@@ -1234,15 +1329,21 @@ export function 挂载() {
     if (!名.length) {
       sec.appendChild(元素('div', 'dmk-empty', '还没认识谁'));
     } else {
-      const g = 元素('div', 'dmk-rel-grid');
-      名.sort(function (a, b) { return (s.人物[b].好感 || 0) - (s.人物[a].好感 || 0); }).forEach(function (k) {
+      const g = 元素('div', 'dmk-rel-grid' + (名.length === 1 ? ' is-solo' : ''));
+      名.sort(function (a, b) {
+        const ha = 在场表[a] ? 1 : 0, hb = 在场表[b] ? 1 : 0;
+        if (ha !== hb) return hb - ha;
+        return (s.人物[b].好感 || 0) - (s.人物[a].好感 || 0);
+      }).forEach(function (k) {
         const it = s.人物[k] || {};
         const score = Number(it.好感 || 0);
-        const w = 元素('div', 'dmk-who');
+        const w = 元素('div', 'dmk-who' + (在场表[k] ? ' is-here' : ''));
         w.appendChild(头像块(k));
         const info = 元素('div', 'info');
         const nm = 元素('div', 'nm');
-        nm.appendChild(元素('span', null, k));
+        const leftNm = 元素('span', null, k);
+        if (在场表[k]) leftNm.appendChild(元素('span', 'dmk-here-tag', '在场'));
+        nm.appendChild(leftNm);
         nm.appendChild(元素('span', 'aff' + (score < 0 ? ' neg' : ''), (score >= 0 ? '+' : '') + score + (it.同行 ? ' · 同行' : '')));
         info.appendChild(nm);
         if (it.身份) info.appendChild(元素('div', 'rel', it.身份));
@@ -1357,7 +1458,7 @@ export function 挂载() {
     }
     body.appendChild(上);
 
-    /* 下：动态原作菜单图鉴 + 原创菜 */
+    /* 下：动态原作菜单图鉴（已解锁加载 -s.webp 缩略图，失败回退原图，点击灯箱看原图）+ 原创菜 */
     const 图区 = 元素('section', 'dmk-zone' + (状态.手机料理页 !== '图鉴' ? ' dmk-hide-m' : ''));
     图区.style.marginTop = '18px';
     const 全菜 = 交互.原作菜清单();
@@ -1367,10 +1468,38 @@ export function 挂载() {
     const dg = 元素('div', 'dmk-dish-grid');
     全菜.forEach(function (名, i) {
       const it = 已原[名];
-      const cell = 元素('div', 'dmk-dish' + (it ? ' done' : ''));
-      cell.appendChild(元素('span', 'no', String(i + 1).padStart(2, '0')));
-      cell.appendChild(元素('span', 'nm', 名));
-      if (it) cell.appendChild(元素('span', 'st', (it.best || 1) + '★'));
+      const cell = 元素(it ? 'button' : 'div', 'dmk-dish' + (it ? ' done' : ''));
+      if (it) {
+        cell.type = 'button';
+        cell.setAttribute('aria-label', '查看' + 名 + '大图');
+        const thumb = 菜缩略图地址(名);
+        const full = 菜原图地址(名);
+        if (thumb || full) {
+          const pic = 元素('span', 'dmk-dish-pic');
+          const img = 元素('img');
+          img.alt = 名;
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          let 回退过 = false;
+          img.addEventListener('error', function () {
+            if (!回退过 && full && img.src !== full) {
+              回退过 = true;
+              img.src = full;
+              return;
+            }
+            pic.classList.add('is-err');
+          });
+          img.src = thumb || full;
+          pic.appendChild(img);
+          cell.appendChild(pic);
+        }
+        cell.addEventListener('click', function () { 开灯箱(名, it); });
+      }
+      const meta = 元素('span', 'dmk-dish-meta');
+      meta.appendChild(元素('span', 'no', String(i + 1).padStart(2, '0')));
+      meta.appendChild(元素('span', 'nm', 名));
+      if (it) meta.appendChild(元素('span', 'st', (it.best || 1) + '★'));
+      cell.appendChild(meta);
       dg.appendChild(cell);
     });
     图区.appendChild(dg);
@@ -1399,6 +1528,67 @@ export function 挂载() {
     }
     图区.appendChild(创区);
     body.appendChild(图区);
+  }
+
+  /* ---- 料理 CG 原图灯箱 ---- */
+  let 灯箱层 = null;
+  function 关灯箱() {
+    if (灯箱层 && 灯箱层.parentNode) 灯箱层.parentNode.removeChild(灯箱层);
+    灯箱层 = null;
+  }
+  function 开灯箱(名, it) {
+    关灯箱();
+    const full = 菜原图地址(名);
+    const thumb = 菜缩略图地址(名);
+    灯箱层 = 元素('div', 'dmk-lightbox');
+    灯箱层.setAttribute('role', 'dialog');
+    灯箱层.setAttribute('aria-modal', 'true');
+    灯箱层.setAttribute('aria-label', 名);
+    灯箱层.addEventListener('click', function (e) {
+      if (e.target === 灯箱层) 关灯箱();
+    });
+
+    const card = 元素('div', 'dmk-lb-card');
+    const hd = 元素('div', 'dmk-lb-hd');
+    const left = 元素('div');
+    left.appendChild(元素('b', null, 名));
+    const 副 = [];
+    if (it && it.best) 副.push(it.best + '★');
+    if (it && it.times) 副.push('做过 ' + it.times + ' 次');
+    if (it && it.firstDate) 副.push(it.firstDate);
+    if (副.length) left.appendChild(元素('small', null, 副.join(' · ')));
+    const xBtn = 元素('button', 'dmk-ico');
+    xBtn.setAttribute('aria-label', '关闭大图');
+    xBtn.appendChild(静态图标('关'));
+    xBtn.addEventListener('click', 关灯箱);
+    hd.appendChild(left);
+    hd.appendChild(xBtn);
+
+    const imgWrap = 元素('div', 'dmk-lb-img');
+    if (full || thumb) {
+      const im = 元素('img');
+      im.alt = 名;
+      im.decoding = 'async';
+      let 回退过 = false;
+      im.addEventListener('error', function () {
+        if (!回退过 && thumb && im.src !== thumb) {
+          回退过 = true;
+          im.src = thumb;
+          return;
+        }
+        清空(imgWrap);
+        imgWrap.appendChild(元素('div', 'dmk-lb-err', '原图加载失败'));
+      });
+      im.src = full || thumb;
+      imgWrap.appendChild(im);
+    } else {
+      imgWrap.appendChild(元素('div', 'dmk-lb-err', '暂无对应菜图'));
+    }
+
+    card.appendChild(hd);
+    card.appendChild(imgWrap);
+    灯箱层.appendChild(card);
+    root.appendChild(灯箱层);
   }
 
   /* ---- 设置弹窗 ---- */
@@ -1524,6 +1714,7 @@ export function 挂载() {
       try { doc.removeEventListener('keydown', 键盘关处理); } catch (e) { /* 忽略 */ }
       try { 自身窗.removeEventListener('pagehide', 卸载处理); } catch (e) { /* 忽略 */ }
       try { 自身窗.removeEventListener('unload', 卸载处理); } catch (e) { /* 忽略 */ }
+      关灯箱();
       关设置();
       try {
         const 提示 = doc.querySelector('.dmk-toast');

@@ -135,3 +135,47 @@ export function 头像地址(名) {
   if (!slug || !有头像.has(slug)) return null;
   return 图床 + 'file/manfan/' + slug + '.webp';
 }
+
+/** 原作菜中文名 → 图床 slug（26 道，与 manifest.json 的 cg 一一对应）。 */
+export const 料理slug = {
+  '大蝎子与走路菇水炊': 'scorpion-mushroom-hotpot',
+  '烤走路菇': 'grilled-walking-mushroom',
+  '食人植物果实塔': 'man-eating-plant-tart',
+  '烤巴西利斯克': 'roast-basilisk',
+  '曼德拉草与巴西利斯克欧姆蛋': 'mandrake-basilisk-omelet',
+  '曼德拉草炸什锦': 'mandrake-kakiage',
+  '大蝙蝠天妇罗': 'giant-bat-tempura',
+  '巨魔像菜园蔬菜午餐': 'golem-field-veggie-lunch',
+  '掠夺蔬菜与鸡肉卷心菜煮': 'veggie-chicken-stew',
+  '除灵雪酪': 'exorcism-sorbet',
+  '盐煮宝箱怪': 'boiled-mimic',
+  '宝藏虫零食': 'treasure-insect-snacks',
+  '烤水栖马': 'grilled-kelpie',
+  '触手团子': 'tentacle-gnocchi',
+  '触手与水栖马炖菜': 'tentacle-kelpie-stew',
+  '随性谷物粥': 'grain-porridge',
+  '红龙餐': 'red-dragon-meal',
+  '鸡蛇与树精芽酸菜': 'cockatrice-sauerkraut',
+  '灵魂班尼迪克蛋': 'soul-eggs-benedict',
+  '石烤鸡蛇蛋安卡克': 'stone-baked-cockatrice-egg',
+  '特制无国籍风圣水': 'holy-water',
+  '冰魔像咸味蛋奶黄': 'ice-golem-custard',
+  '蜜饯曼德拉草': 'candied-mandrake',
+  '变形怪饺子': 'changeling-dumplings',
+  '鹰马汤': 'hippogriff-soup',
+  '冒险者便携套餐': 'portable-meal',
+};
+
+/** 菜品缩略图地址（<slug>-s.webp）；查不到返回 null。 */
+export function 菜缩略图地址(名) {
+  const slug = 料理slug[String(名 || '').trim()];
+  if (!slug) return null;
+  return 图床 + 'file/manfan/' + slug + '-s.webp';
+}
+
+/** 菜品原图地址（<slug>.webp）；查不到返回 null。 */
+export function 菜原图地址(名) {
+  const slug = 料理slug[String(名 || '').trim()];
+  if (!slug) return null;
+  return 图床 + 'file/manfan/' + slug + '.webp';
+}
