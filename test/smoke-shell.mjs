@@ -15,6 +15,7 @@ function 复制(源相对, 目标相对) {
   fs.mkdirSync(path.dirname(目标), { recursive: true });
   let 文 = fs.readFileSync(源, 'utf8');
   文 = 文.replace(/from '([^']+)\.js'/g, "from '$1.mjs'");
+  文 = 文.replace(/import\('([^']+)\.js'\)/g, "import('$1.mjs')");
   fs.writeFileSync(目标, 文);
 }
 复制('adapter.js', 'adapter.mjs');
@@ -22,6 +23,9 @@ function 复制(源相对, 目标相对) {
 复制('dice.js', 'dice.mjs');
 复制(path.join('apps', '_shared', 'tokens.js'), path.join('apps', '_shared', 'tokens.mjs'));
 复制(path.join('apps', '_shared', 'interaction.js'), path.join('apps', '_shared', 'interaction.mjs'));
+复制(path.join('apps', '_shared', 'pages.js'), path.join('apps', '_shared', 'pages.mjs'));
+复制(path.join('apps', 'immersion', 'tokens.js'), path.join('apps', 'immersion', 'tokens.mjs'));
+复制(path.join('apps', 'immersion', 'index.js'), path.join('apps', 'immersion', 'index.mjs'));
 复制(path.join('apps', 'shell', 'index.js'), path.join('apps', 'shell', 'index.mjs'));
 
 function makeEl(tag) {
@@ -40,6 +44,7 @@ function makeEl(tag) {
     },
     appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
     removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); return c; },
+    replaceChild(neu, old) { const i = this.children.indexOf(old); if (i >= 0) { neu.parentNode = this; this.children[i] = neu; } return old; },
     remove() { if (this.parentNode) this.parentNode.removeChild(this); },
     addEventListener(t, fn) { (this._h[t] = this._h[t] || []).push(fn); },
     removeEventListener(t, fn) {
@@ -47,13 +52,16 @@ function makeEl(tag) {
       this._h[t] = this._h[t].filter((f) => f !== fn);
     },
     click() { (this._h.click || []).forEach((fn) => fn({ target: this, stopPropagation() {}, preventDefault() {} })); },
-    dispatchEvent() {},
+    dispatchEvent(ev) { ((this._h[ev && ev.type]) || []).forEach((fn) => fn(ev)); },
     setAttribute(k, v) { this._attrs[k] = String(v); if (k === 'id') this.id = v; if (k === 'src') this.src = v; },
     getAttribute(k) { return this._attrs[k]; },
+    removeAttribute(k) { delete this._attrs[k]; },
     focus() {}, setPointerCapture() {}, releasePointerCapture() {},
     getBoundingClientRect() { return { left: 0, top: 0, width: 44, height: 44 }; },
     querySelector() { return null; }, querySelectorAll() { return []; },
   };
+  Object.defineProperty(n, 'nodeType', { get() { return 1; } });
+  Object.defineProperty(n, 'childNodes', { get() { return this.children; } });
   Object.defineProperty(n, 'textContent', {
     get() { return this._text !== '' ? this._text : this.children.map((c) => c.textContent || '').join(''); },
     set(v) { this._text = String(v); if (v === '') this.children.length = 0; },
@@ -84,7 +92,7 @@ const doc = {
   readyState: 'complete', head, body,
   createElement: makeEl,
   createTextNode(t) { return { nodeType: 3, _text: String(t), textContent: String(t), children: [], parentNode: null }; },
-  getElementById(id) { return 遍历(body, (n) => n.id === id, [])[0] || null; },
+  getElementById(id) { return 遍历(body, (n) => n.id === id, [])[0] || 遍历(head, (n) => n.id === id, [])[0] || null; },
   addEventListener(t, fn) { (doc._h = doc._h || {}), (doc._h[t] = doc._h[t] || []).push(fn); },
   removeEventListener(t, fn) {
     if (!doc._h || !doc._h[t]) return;
@@ -133,13 +141,16 @@ const 模拟上下文 = {
 };
 const win = {
   document: doc, innerWidth: 1280, innerHeight: 800,
-  localStorage: { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); } },
+  localStorage: { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } },
   addEventListener(t, fn) { (模拟事件监听[t] = 模拟事件监听[t] || []).push(fn); },
   removeEventListener(t, fn) {
     if (!模拟事件监听[t]) return;
     模拟事件监听[t] = 模拟事件监听[t].filter((f) => f !== fn);
   },
-  dispatchEvent() {},
+  dispatchEvent(ev) {
+    const t = ev && ev.type;
+    if (t && 模拟事件监听[t]) 模拟事件监听[t].slice().forEach((fn) => fn(ev));
+  },
   SillyTavern: { getContext: () => 模拟上下文 },
   tavern_events: { MESSAGE_RECEIVED: 'message_received', CHAT_CHANGED: 'chat_changed' },
 };
@@ -218,7 +229,7 @@ const gmText = 全文(遍历(root, (n) => n.className === 'dmk-gm', [])[0]);
 ok('GM 锐评始终展开可见', gmText.includes('GM') && gmText.includes('一锅汤'));
 
 /* 玩家页 */
-const bodyEl = 遍历(root, (n) => n.className === 'dmk-body', [])[0];
+const bodyEl = 遍历(root, (n) => /(?:^|\s)dmk-body(?:\s|$)/.test(String(n.className)), [])[0];
 const 文玩家 = 全文(bodyEl);
 ok('显示种族', 文玩家.includes('半身人'));
 ok('显示六维数值', 文玩家.includes('55') && 文玩家.includes('60'));
@@ -357,7 +368,81 @@ ok('pagehide 后解绑 keydown 与 resize',
   (!doc._h || !doc._h.keydown || doc._h.keydown.length === 0) &&
   (!模拟事件监听.resize || 模拟事件监听.resize.length === 0) &&
   (!模拟事件监听['mz-shell-close'] || 模拟事件监听['mz-shell-close'].length === 0) &&
-  (!模拟事件监听['mz-theme-change'] || 模拟事件监听['mz-theme-change'].length === 0));
+  (!模拟事件监听['mz-theme-change'] || 模拟事件监听['mz-theme-change'].length === 0) &&
+  (!模拟事件监听['mz-mode-change'] || 模拟事件监听['mz-mode-change'].length === 0));
+
+/* ===== 沉浸模式专项冒烟 ===== */
+const imMod = await import(pathToFileURL(path.join(TMP, 'apps', 'immersion', 'index.mjs')).href);
+const im = imMod.挂载沉浸();
+ok('沉浸模式模块可独立挂载', !!im && !!doc.getElementById('dmk-immersion'));
+const imRoot = doc.getElementById('dmk-immersion');
+ok('注入隐藏双悬浮球样式规则', !!doc.getElementById('dmk-immersion-hide-orbs'));
+
+/* 模拟多名在场角色 + 故事楼层 */
+stat.在场 = {
+  森西: { 此刻状态: '蹲在锅边撇沫', 心声: '水还没开' },
+  奇尔查克: { 此刻状态: '盯着石砖接缝', 心声: '这地方像有陷阱' },
+  玛露希尔: { 此刻状态: '捂着鼻子往后退', 心声: '真的要吃这个吗' },
+};
+const chatBox = makeEl('div');
+chatBox.id = 'chat';
+const mes1 = makeEl('div');
+mes1.className = 'mes';
+mes1.setAttribute('mesid', '1');
+mes1.setAttribute('is_user', 'false');
+const mes1Text = makeEl('div');
+mes1Text.className = 'mes_text';
+mes1Text.textContent = '石阶往下第三层拐角，风里飘着焦香。\n森西：「水快开了，把蘑菇递过来。」';
+mes1.appendChild(mes1Text);
+mes1.querySelector = (s) => (s === '.mes_text' ? mes1Text : null);
+const mes2 = makeEl('div');
+mes2.className = 'mes';
+mes2.setAttribute('mesid', '2');
+mes2.setAttribute('is_user', 'true');
+const mes2Text = makeEl('div');
+mes2Text.className = 'mes_text';
+mes2Text.textContent = '我把走路菇切成厚片放进锅里。';
+mes2.appendChild(mes2Text);
+mes2.querySelector = (s) => (s === '.mes_text' ? mes2Text : null);
+chatBox.appendChild(mes1);
+chatBox.appendChild(mes2);
+chatBox.querySelectorAll = (s) => (s === '.mes' ? [mes1, mes2] : []);
+body.appendChild(chatBox);
+
+im.显示();
+ok('显示沉浸模式后设置 body[data-dmk-mode=immersion]', body.getAttribute('data-dmk-mode') === 'immersion');
+ok('顶栏显示三级地点（岛·迷宫第二层·尖塔之森）', 全文(imRoot).includes('岛') && 全文(imRoot).includes('迷宫第二层') && 全文(imRoot).includes('尖塔之森'));
+ok('左栏顶端显示迷宫饭徽章且不含旧 B2 角标', 全文(imRoot).includes('迷宫饭') && !全文(imRoot).includes('B2'));
+
+const imRail = 遍历(imRoot, (n) => n.className === 'im-rail', [])[0];
+const imRailText = 全文(imRail);
+ok('右栏等权列出所有在场角色的状态与心声',
+  imRailText.includes('森西') && imRailText.includes('水还没开') &&
+  imRailText.includes('奇尔查克') && imRailText.includes('这地方像有陷阱') &&
+  imRailText.includes('玛露希尔') && imRailText.includes('真的要吃这个吗'));
+ok('右栏此刻在场不含头像 img', 遍历(imRail, (n) => n.tagName === 'IMG', []).length === 0);
+ok('右栏不含重复日期', !imRailText.includes('02/23') && !imRailText.includes('514年'));
+
+const imNavText = 全文(遍历(imRoot, (n) => n.className === 'im-spine', [])[0]);
+ok('左栏包含音乐占位与改变量及设置', imNavText.includes('音乐') && imNavText.includes('改变量') && imNavText.includes('设置'));
+
+/* 在沉浸模式内原位切换到共享五页 */
+im.切换页面('关系');
+const imPageHost = 遍历(imRoot, (n) => String(n.className).includes('im-page-host'), [])[0];
+ok('沉浸模式原位渲染关系页且复用共享组件', !imPageHost.classList.contains('is-hide') && 全文(imPageHost).includes('已结识') && 全文(imPageHost).includes('森西'));
+
+im.切换页面('剧情');
+ok('切回剧情后隐藏子页容器', imPageHost.classList.contains('is-hide'));
+
+/* 返回原生模式时清理 data-dmk-mode 并恢复 */
+const 原生钮 = 遍历(imRoot, (n) => n.tagName === 'BUTTON' && 全文(n).trim() === '原生', [])[0];
+ok('顶栏存在原生切换按钮', !!原生钮);
+原生钮.click();
+ok('切回原生模式后移除 data-dmk-mode 且保存 native', !body.getAttribute('data-dmk-mode') && win.localStorage.getItem('dmk:mode') === 'native');
+
+/* 销毁清理 */
+im.销毁();
+ok('销毁沉浸模式后移除节点并清单例', !doc.getElementById('dmk-immersion') && !win.__DMK_IMMERSION__);
 
 console.log('[冒险面板外壳] 通过 ' + 通过 + ' 项，失败 ' + 失败.length + ' 项');
 if (失败.length) {

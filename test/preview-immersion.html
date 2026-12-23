@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>迷宫饭 · 沉浸模式预览</title>
+<style>
+  body{margin:0;background:#171512;color:#b4a994;font:14px/1.8 sans-serif}
+  #chat{padding:24px;max-width:720px}
+  .mes{margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.1)}
+  #send_textarea{position:fixed;left:12px;bottom:12px;width:280px;height:40px}
+  #send_but{position:fixed;left:304px;bottom:12px;height:40px}
+</style>
+</head><body>
+<div id="chat">
+  <div class="mes" mesid="1" is_user="false">
+    <div class="mes_text">
+      <p>石阶往下拐角，湿冷的风里浮着烤焦蘑菇和铁锈的气味。齐尔查克抬手示意停下，森西已经把铁锅从背上卸了下来。</p>
+      <p><span class="mz-d" data-r="成功"><span class="mz-hd-p"><b class="mz-n">骰2</b><b class="mz-v">41</b><s>/</s><em>55</em></span><span class="mz-bd-p"><u class="mz-sk">敏捷·潜行</u><strong class="mz-r">成功</strong></span></span></p>
+      <p>齐尔查克：「别踩那块发绿的砖——上一队踩过的人，现在还在墙缝里晒干呢。」</p>
+      <p>玛露希尔：「等一下……我们真的要把刚打死的蘑菇直接放上铁网吗？」</p>
+      <div class="mz-cgw"><div class="mz-cgtab"><span class="mz-cgk">图鉴</span><span class="mz-cgn">烤走路菇</span></div><figure class="mz-cg" data-id="烤走路菇"><div class="mz-cg-img">CG · 烤走路菇</div></figure></div>
+      <div class="mz-sb"><span class="mz-lead"><i>514年2月23日 09:00</i></span></div>
+    </div>
+  </div>
+  <div class="mes" mesid="2" is_user="true">
+    <div class="mes_text">我蹲到火堆旁，顺手接过森西递来的木铲，先把菌伞朝下烤到冒油。</div>
+  </div>
+  <div class="mes" mesid="3" is_user="false">
+    <div class="mes_text">
+      <div class="mz-qw" data-m="暴食"><div class="mz-qtab"><span class="mz-qsin">暴食</span><span class="mz-qwho">森西</span></div><div class="mz-q"><p class="mz-t"><span>这锅汤，我研究了七十六年。</span></p></div></div>
+      <p>森西：「火候正好。菇柄里的汁水别烤干了，那是这一层最像样的鲜味。」</p>
+      <p>莱欧斯：「对了，如果走路菇的腿是肌肉纤维，那烤的时候是不是该顺着纹理切开？」</p>
+    </div>
+  </div>
+</div>
+<textarea id="send_textarea" placeholder="模拟酒馆输入框"></textarea>
+<button id="send_but" type="button" onclick="console.log('SEND:', document.getElementById('send_textarea').value)">发送</button>
+<script>
+  window.getVariables = () => ({ stat_data: {
+    世界:{时刻:{年:514,月:2,日:23,时间:'09:00'},位置:{大区域:'岛',小区域:'迷宫第二层',小地点:'尖塔之森'},
+      深度:2,天气:'阴冷潮湿',营地:'尖塔之森旧营地',成长度:1,迷宫之主:'无',君主:'无',
+      节点:{E01:{状态:true,路径:'开局既定'},E05:{状态:'changed',路径:'提前引开红龙'}},
+      里程碑:{M02:true},账本:{},
+      传闻:['王都来的讨伐队又招人了，听说是冲着红龙去的，报酬开得比往年高。','地面酒馆的盐价涨了两成。']},
+    玩家:{身份:{种族:'半身人',年龄:24,战斗职业:'陷阱师',生活职业:'剥金人',副业:null},
+      属性:{体魄:55,敏捷:60,学识:45,洞察:50,意志:45,魅力:45},
+      生命:{当前HP:82,最大HP:100,当前MP:45,最大MP:60},
+      技能:[{uid:'sk_1',name:'拆陷阱',value:15,source:'陷阱师·主职'}],
+      装备:{武器:'短剑',防具:'皮甲',饰品:null},
+      背包:{短剑:{type:'装备',qty:1,品质:'普通'},皮甲:{type:'装备',qty:1},走路菇:{type:'食材',qty:2},大蝎子:{type:'食材',qty:1},火把:{type:'消耗品',qty:3}},
+      状态:{体虚:false,异常:{灼伤:{级:2,部位:'左臂',剩余:'1 天'}}},金钱:50,欲念:'想知道迷宫最深处有什么'},
+    人物:{
+      莱欧斯:{身份:'战士·队长',好感:28,关系:'同队',欲念:'救回妹妹',同行:true},
+      玛露希尔:{身份:'精灵法师',好感:22,关系:'同队',欲念:'弄懂古代迷宫术式',同行:true},
+      齐尔查克:{身份:'半身人锁匠',好感:30,关系:'同队',欲念:'攒钱开锁铺',同行:true},
+      森西:{身份:'矮人厨师',好感:42,关系:'同队',欲念:'做好每一顿饭',同行:true},
+      伊津津美:{身份:'兽人斥候',好感:5,关系:'临时同行',欲念:'解除诅咒',同行:true},
+      法琳:{身份:'牧师',好感:55,关系:'旧友',欲念:'和哥哥一起旅行',同行:false}
+    },
+    在场:{
+      莱欧斯:{此刻状态:'蹲在锅边研究菇柄纹路',心声:'走路菇的伞盖好像也能做成馅饼…'},
+      玛露希尔:{此刻状态:'捏着魔杖往火堆外侧挪了半步',心声:'拜托了别再往汤里放奇怪的虫子了！'},
+      齐尔查克:{此刻状态:'抱臂盯着发绿的石砖缝隙',心声:'吃完赶紧走，这层晚上太潮了。'},
+      森西:{此刻状态:'稳稳翻动铁网上的菌伞',心声:'还差一点海盐，可惜这层找不到。'},
+      伊津津美:{此刻状态:'缩在石柱阴影里舔爪背',心声:'闻起来倒是还行…绝不承认。'}
+    },
+    委托:{
+      寻回法琳:{委托人:'莱欧斯',目标:'在炎龙消化前抵达第5层',报酬:'平分迷宫收益',期限:'紧迫',状态:'进行中'},
+      清理广场史莱姆:{委托人:'剥金团',目标:'史莱姆 ×3',报酬:'30 G',期限:'514年2月25日',状态:'进行中'}
+    },
+    料理:{图鉴:{原作:{烤走路菇:{best:2,times:1,firstDate:'514年2月23日'}},原创:{}}},
+    饱食度:24,士气:76,GM锐评:'一锅汤要三样东西：火、水，和一个不挑食的人。'
+  }});
+  window.tavern_events = { MESSAGE_RECEIVED:'message_received', CHAT_CHANGED:'chat_changed', MESSAGE_UPDATED:'message_updated' };
+  window.eventOn = () => ({ stop(){} });
+</script>
+<script type="module">
+  import { 挂载 } from '../cards/manfan/apps/shell/index.js';
+  import { 挂载沉浸 } from '../cards/manfan/apps/immersion/index.js';
+  挂载();
+  const im = 挂载沉浸();
+  im.显示();
+</script>
+</body></html>
