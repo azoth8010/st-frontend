@@ -810,8 +810,33 @@ function 校验头像URL(url) {
   const s = String(url || '').trim();
   if (!s) return '';
   if (/^https?:\/\//i.test(s)) return s;
+  if (/^\/(?!\/)/.test(s)) return s;
   if (/^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,/i.test(s)) return s;
   return '';
+}
+
+function 计算哈希(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+function 统计元素(el, sel) {
+  try { return el && el.querySelectorAll ? el.querySelectorAll(sel).length : 0; } catch (e) { return 0; }
+}
+
+function 计算楼层指纹(mesEl, 玩家头像) {
+  const mesid = (mesEl && mesEl.getAttribute && mesEl.getAttribute('mesid')) || '';
+  const isUser = (mesEl && mesEl.getAttribute && mesEl.getAttribute('is_user')) || '';
+  const txt = String((mesEl && mesEl.textContent) || '');
+  const cgN = 统计元素(mesEl, 'figure[data-id]');
+  const qN = 统计元素(mesEl, '.mz-qw, .custom-mz-qw');
+  const dN = 统计元素(mesEl, '.mz-d, .custom-mz-d');
+  const sig = mesid + '|' + isUser + '|' + (玩家头像 || '') + '|' + cgN + ',' + qN + ',' + dN + '|' + txt;
+  return txt.length + ':' + 计算哈希(sig);
 }
 
 function 读玩家头像(win) {
@@ -954,10 +979,16 @@ export function 挂载沉浸() {
   let 聊天观察器 = null;
   let 刷流计时 = 0;
   let 刷流RAF = 0;
+  let 流式计时 = 0;
+  let 流式上次执行 = 0;
   let 待全刷 = false;
   let 切聊解绑 = null;
   let 切聊重试计时 = 0;
   let 切聊重试次数 = 0;
+  let 消息解绑列表 = [];
+  const 消息已绑键 = new Set();
+  let 消息重试计时 = 0;
+  let 消息重试次数 = 0;
   let 设置层 = null;
   let moreThemeBtn = null;
   let moreThemeLbl = null;
@@ -1341,15 +1372,26 @@ export function 挂载沉浸() {
       if (clean) {
         const im = 元素('img');
         im.alt = '玩家头像';
-        im.addEventListener('error', function () { prev.textContent = '我'; });
+        im.referrerPolicy = 'no-referrer';
+        im.addEventListener('error', function () { 清空节点(prev); prev.textContent = '我'; });
         im.src = clean;
         prev.appendChild(im);
       } else prev.textContent = '我';
     }
+    function 应用玩家头像改动(msg) {
+      刷预览(状态.玩家头像);
+      待全刷 = true;
+      clearTimeout(刷流计时);
+      if (状态.显示 && !已隐藏 && 状态.页 === '剧情') {
+        待全刷 = false;
+        渲染故事流(交互.读(), true);
+      }
+      交互.轻提示(msg);
+    }
     刷预览(状态.玩家头像);
     const avaInfo = 元素('div');
     avaInfo.appendChild(元素('div', null, '玩家自定义头像 URL'));
-    const avaSub = 元素('small', null, '仅支持 https://、http:// 或 data:image/；保存在本地浏览器。');
+    const avaSub = 元素('small', null, '支持 https://、http://、/相对路径 或 data:image/；保存在本地浏览器。');
     avaSub.style.color = 'var(--im-muted)';
     avaInfo.appendChild(avaSub);
     avaTop.appendChild(prev);
@@ -1357,8 +1399,9 @@ export function 挂载沉浸() {
     avaBox.appendChild(avaTop);
 
     const urlInput = 元素('input', 'im-set-url');
-    urlInput.type = 'url';
-    urlInput.placeholder = 'https://.../my-avatar.webp';
+    urlInput.type = 'text';
+    urlInput.inputMode = 'url';
+    urlInput.placeholder = 'https://.../my-avatar.webp 或 /user/images/me.png';
     urlInput.value = 状态.玩家头像;
     urlInput.setAttribute('aria-label', '玩家头像地址');
     avaBox.appendChild(urlInput);
@@ -1369,20 +1412,16 @@ export function 挂载沉浸() {
     clearBtn.addEventListener('click', function () {
       urlInput.value = '';
       状态.玩家头像 = 存玩家头像(win, '');
-      刷预览('');
-      调度刷新故事(true);
-      交互.轻提示('已清空玩家头像');
+      应用玩家头像改动('已清空玩家头像');
     });
     const saveBtn = 元素('button', 'im-set-btn is-pri', '保存头像');
     saveBtn.type = 'button';
     saveBtn.addEventListener('click', function () {
       const raw = String(urlInput.value || '').trim();
       const clean = 校验头像URL(raw);
-      if (raw && !clean) { 交互.轻提示('地址格式无效，请使用 http(s):// 或 data:image/。'); return; }
+      if (raw && !clean) { 交互.轻提示('地址格式无效，请使用 http(s)://、/相对路径 或 data:image/。'); return; }
       状态.玩家头像 = 存玩家头像(win, clean);
-      刷预览(状态.玩家头像);
-      调度刷新故事(true);
-      交互.轻提示(状态.玩家头像 ? '已保存玩家头像' : '已清除玩家头像');
+      应用玩家头像改动(状态.玩家头像 ? '已保存玩家头像' : '已清除玩家头像');
     });
     acts.appendChild(clearBtn);
     acts.appendChild(saveBtn);
@@ -1456,6 +1495,13 @@ export function 挂载沉浸() {
     const 原值 = String(stInput.value || '').replace(/\s+$/, '');
     stInput.value = 原值 ? 原值 + '\n' + 文本 : 文本;
     try { stInput.dispatchEvent(new (win.Event || Event)('input', { bubbles: true })); } catch (e) {}
+    try {
+      const optMenu = doc.querySelector('#options');
+      if (optMenu && typeof win.getComputedStyle === 'function' && win.getComputedStyle(optMenu).display !== 'none') {
+        const optBtn = doc.querySelector('#options_button');
+        if (optBtn && typeof optBtn.click === 'function') optBtn.click();
+      }
+    } catch (e) {}
     if (stSend && typeof stSend.click === 'function') {
       inputEl.value = '';
       try { stSend.click(); } catch (e) { inputEl.value = 文本; 交互.轻提示('触发发送失败，草稿已保留。'); return; }
@@ -1736,8 +1782,9 @@ export function 挂载沉浸() {
     if (!url) { d.textContent = String(name || '？').slice(0, 1); return d; }
     const img = 元素('img');
     img.alt = String(name || '');
-    img.loading = 'lazy';
+    img.loading = customUrl !== undefined ? 'eager' : 'lazy';
     img.decoding = 'async';
+    if (customUrl !== undefined) img.referrerPolicy = 'no-referrer';
     img.addEventListener('error', function () { 清空节点(d); d.textContent = String(name || '？').slice(0, 1); });
     img.src = url;
     d.appendChild(img);
@@ -2004,7 +2051,7 @@ export function 挂载沉浸() {
         stream.appendChild(more);
       }
       slice.forEach(function (mesEl) {
-        const fp = String(mesEl.textContent || '').length + '|' + (mesEl.getAttribute('is_user') || '') + '|' + 状态.玩家头像;
+        const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
         const node = 构建楼层内容(mesEl, s);
         楼层缓存.set(mesEl, { fp, node });
         stream.appendChild(node);
@@ -2022,7 +2069,7 @@ export function 挂载沉浸() {
     if (curChildren.length !== slice.length) { 渲染故事流(s, true); return; }
 
     slice.forEach(function (mesEl, idx) {
-      const fp = String(mesEl.textContent || '').length + '|' + (mesEl.getAttribute('is_user') || '') + '|' + 状态.玩家头像;
+      const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
       const hit = 楼层缓存.get(mesEl);
       if (hit && hit.fp === fp) return;
       const fresh = 构建楼层内容(mesEl, s);
@@ -2037,7 +2084,9 @@ export function 挂载沉浸() {
 
   function 渲染主区(s) {
     if (状态.页 === '剧情') {
-      渲染故事流(s, !stream.children.length);
+      const needRebuild = 待全刷 || !stream.children.length;
+      待全刷 = false;
+      渲染故事流(s, needRebuild);
       return;
     }
     const prevTop = pageHost.scrollTop || 0;
@@ -2061,8 +2110,29 @@ export function 挂载沉浸() {
     streamWrap.classList.toggle('is-hide', !是剧情);
     composer.classList.toggle('is-hide', !是剧情);
     pageHost.classList.toggle('is-hide', 是剧情);
-    if (是剧情) 渲染故事流(s, !!强制故事);
-    else 渲染主区(s);
+    if (是剧情) {
+      const needRebuild = !!强制故事 || 待全刷;
+      待全刷 = false;
+      渲染故事流(s, needRebuild);
+    } else 渲染主区(s);
+  }
+
+  function 调度流式刷新() {
+    if (已销毁 || 已隐藏 || !状态.显示 || 状态.页 !== '剧情') return;
+    const now = Date.now();
+    const 距上次 = now - 流式上次执行;
+    const 执行 = function () {
+      流式计时 = 0;
+      流式上次执行 = Date.now();
+      if (已销毁 || 已隐藏 || !状态.显示 || 状态.页 !== '剧情') return;
+      渲染故事流(交互.读(), false);
+    };
+    if (距上次 >= 300) {
+      clearTimeout(流式计时);
+      执行();
+    } else if (!流式计时) {
+      流式计时 = setTimeout(执行, 300 - 距上次);
+    }
   }
 
   function 调度刷新故事(全刷) {
@@ -2099,6 +2169,8 @@ export function 挂载沉浸() {
       聊天观察器 = null;
     }
     clearTimeout(刷流计时);
+    clearTimeout(流式计时);
+    流式计时 = 0;
     if (刷流RAF && typeof win.cancelAnimationFrame === 'function') {
       try { win.cancelAnimationFrame(刷流RAF); } catch (e) {}
       刷流RAF = 0;
@@ -2174,6 +2246,33 @@ export function 挂载沉浸() {
   }
   绑切聊();
 
+  function 绑消息事件() {
+    if (已销毁) return;
+    const ev = (typeof tavern_events !== 'undefined' && tavern_events) || win.tavern_events;
+    if (typeof eventOn !== 'function' || !ev) {
+      if (消息重试次数 < 20) { 消息重试次数 += 1; 消息重试计时 = setTimeout(绑消息事件, 500); }
+      return;
+    }
+    const 全刷事件 = ['MESSAGE_EDITED', 'MESSAGE_DELETED'];
+    const 增量事件 = ['CHARACTER_MESSAGE_RENDERED', 'USER_MESSAGE_RENDERED', 'GENERATION_ENDED'];
+    const 全部键 = 全刷事件.concat(增量事件, ['STREAM_TOKEN_RECEIVED']);
+    let 缺键 = false;
+    全部键.forEach(function (键) {
+      if (消息已绑键.has(键)) return;
+      if (!ev[键]) { 缺键 = true; return; }
+      try {
+        const handler = 键 === 'STREAM_TOKEN_RECEIVED'
+          ? 调度流式刷新
+          : function () { 调度刷新故事(全刷事件.includes(键)); };
+        const r = eventOn(ev[键], handler);
+        消息已绑键.add(键);
+        消息解绑列表.push(function () { if (r && typeof r.stop === 'function') r.stop(); });
+      } catch (e) {}
+    });
+    if (缺键 && 消息重试次数 < 20) { 消息重试次数 += 1; 消息重试计时 = setTimeout(绑消息事件, 500); }
+  }
+  绑消息事件();
+
   const 同步主题 = function () {
     try {
       const t = win.localStorage.getItem(主题键) === 'light' ? 'light' : 'dark';
@@ -2199,8 +2298,12 @@ export function 挂载沉浸() {
       解绑聊天观察();
       clearTimeout(横幅计时);
       clearTimeout(切聊重试计时);
+      clearTimeout(消息重试计时);
       try { 取消订阅(); } catch (e) {}
       try { if (切聊解绑) { 切聊解绑(); 切聊解绑 = null; } } catch (e) {}
+      消息解绑列表.forEach(function (stopFn) { try { stopFn(); } catch (e) {} });
+      消息解绑列表 = [];
+      消息已绑键.clear();
       try { win.removeEventListener('mz-theme-change', 同步主题); } catch (e) {}
       try { doc.removeEventListener('keydown', 键盘处理); } catch (e) {}
       try { 自身窗.removeEventListener('pagehide', 卸载处理); } catch (e) {}

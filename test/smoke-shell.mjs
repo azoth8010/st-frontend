@@ -152,7 +152,17 @@ const win = {
     if (t && 模拟事件监听[t]) 模拟事件监听[t].slice().forEach((fn) => fn(ev));
   },
   SillyTavern: { getContext: () => 模拟上下文 },
-  tavern_events: { MESSAGE_RECEIVED: 'message_received', CHAT_CHANGED: 'chat_changed' },
+  tavern_events: {
+    MESSAGE_RECEIVED: 'message_received',
+    CHAT_CHANGED: 'chat_changed',
+    MESSAGE_EDITED: 'message_edited',
+    MESSAGE_DELETED: 'message_deleted',
+    CHARACTER_MESSAGE_RENDERED: 'character_message_rendered',
+    USER_MESSAGE_RENDERED: 'user_message_rendered',
+    GENERATION_ENDED: 'generation_ended',
+    STREAM_TOKEN_RECEIVED: 'stream_token_received',
+    MESSAGE_SWIPED: 'message_swiped',
+  },
 };
 win.parent = win;
 global.document = doc;
@@ -372,6 +382,15 @@ ok('pagehide 后解绑 keydown 与 resize',
   (!模拟事件监听['mz-mode-change'] || 模拟事件监听['mz-mode-change'].length === 0));
 
 /* ===== 沉浸模式专项冒烟 ===== */
+const 沉浸前事件计数 = {
+  message_edited: (模拟ST事件.message_edited || []).length,
+  message_deleted: (模拟ST事件.message_deleted || []).length,
+  character_message_rendered: (模拟ST事件.character_message_rendered || []).length,
+  user_message_rendered: (模拟ST事件.user_message_rendered || []).length,
+  generation_ended: (模拟ST事件.generation_ended || []).length,
+  stream_token_received: (模拟ST事件.stream_token_received || []).length,
+  message_swiped: (模拟ST事件.message_swiped || []).length,
+};
 const imMod = await import(pathToFileURL(path.join(TMP, 'apps', 'immersion', 'index.mjs')).href);
 const im = imMod.挂载沉浸();
 ok('沉浸模式模块可独立挂载', !!im && !!doc.getElementById('dmk-immersion'));
@@ -434,6 +453,62 @@ ok('沉浸模式原位渲染关系页且复用共享组件', !imPageHost.classLi
 im.切换页面('剧情');
 ok('切回剧情后隐藏子页容器', imPageHost.classList.contains('is-hide'));
 
+/* 消息事件注册（不含 swipe，按挂载前基线计增量） */
+ok('注册 6 项消息事件且不注册 swipe',
+  (模拟ST事件.message_edited || []).length === 沉浸前事件计数.message_edited + 1 &&
+  (模拟ST事件.message_deleted || []).length === 沉浸前事件计数.message_deleted + 1 &&
+  (模拟ST事件.character_message_rendered || []).length === 沉浸前事件计数.character_message_rendered + 1 &&
+  (模拟ST事件.user_message_rendered || []).length === 沉浸前事件计数.user_message_rendered + 1 &&
+  (模拟ST事件.generation_ended || []).length === 沉浸前事件计数.generation_ended + 1 &&
+  (模拟ST事件.stream_token_received || []).length === 沉浸前事件计数.stream_token_received + 1 &&
+  (模拟ST事件.message_swiped || []).length === 沉浸前事件计数.message_swiped,
+  Object.fromEntries(Object.keys(沉浸前事件计数).map((k) => [k, (模拟ST事件[k] || []).length - 沉浸前事件计数[k]])));
+
+/* 等长正文改动靠 FNV-1a 指纹也能触发局部重绘 */
+mes2Text.textContent = '我把走路菇切成薄片放进锅里。';
+(模拟ST事件.stream_token_received || []).slice().forEach((fn) => fn());
+const imStream = 遍历(imRoot, (n) => n.className === 'im-stream', [])[0];
+ok('等长修改正文后流式事件能触发指纹重绘', 全文(imStream).includes('薄片放进锅里'));
+
+/* 在非剧情页打开设置保存头像 URL，切回剧情后应立即出现 */
+im.切换页面('玩家');
+const imSetBtn = 遍历(imRoot, (n) => n.tagName === 'BUTTON' && 全文(n).includes('设置'), [])[0];
+ok('沉浸模式存在设置按钮', !!imSetBtn);
+imSetBtn.click();
+const imSetInput = 遍历(imRoot, (n) => n.className === 'im-set-url', [])[0];
+const imSaveAva = 遍历(imRoot, (n) => String(n.className).includes('im-set-btn') && n.textContent === '保存头像', [])[0];
+const imClearAva = 遍历(imRoot, (n) => String(n.className).includes('im-set-btn') && n.textContent === '清空', [])[0];
+ok('头像输入框改为 text + url 输入模式', !!imSetInput && imSetInput.type === 'text' && imSetInput.inputMode === 'url');
+
+/* 非法协议拒绝保存 */
+imSetInput.value = 'javascript:alert(1)';
+imSaveAva.click();
+ok('拒绝 javascript: 协议头像 URL', !win.localStorage.getItem('dmk:playerAvatar'));
+
+/* 双斜杠协议相对路径拒绝保存 */
+imSetInput.value = '//evil.example/a.png';
+imSaveAva.click();
+ok('拒绝双斜杠协议相对路径头像 URL', !win.localStorage.getItem('dmk:playerAvatar'));
+
+/* 合法同源相对路径保存后，从玩家页切回剧情页应渲染出玩家头像 */
+imSetInput.value = '/user/images/me.png';
+imSaveAva.click();
+ok('允许同源 / 相对路径保存头像', win.localStorage.getItem('dmk:playerAvatar') === '/user/images/me.png');
+im.切换页面('剧情');
+const userBubbleImgs = 遍历(imStream, (n) => n.tagName === 'IMG' && String(n.src).includes('/user/images/me.png'), []);
+ok('在玩家页保存头像后切回剧情页真实渲染且带 no-referrer',
+  userBubbleImgs.length === 1 && userBubbleImgs[0].referrerPolicy === 'no-referrer' && userBubbleImgs[0].loading === 'eager',
+  userBubbleImgs.map((x) => ({ src: x.src, rp: x.referrerPolicy, loading: x.loading })));
+
+/* 清空头像后恢复为「我」 */
+imClearAva.click();
+ok('清空头像后恢复文字「我」且移除 img',
+  !win.localStorage.getItem('dmk:playerAvatar') &&
+  遍历(imStream, (n) => n.tagName === 'IMG' && String(n.src).includes('/user/images/me.png'), []).length === 0);
+
+const imSetClose = 遍历(imRoot, (n) => n.className === 'im-set-x', [])[0];
+if (imSetClose) imSetClose.click();
+
 /* 返回原生模式时清理 data-dmk-mode 并恢复 */
 const 原生钮 = 遍历(imRoot, (n) => n.tagName === 'BUTTON' && 全文(n).trim() === '原生', [])[0];
 ok('顶栏存在原生切换按钮', !!原生钮);
@@ -443,6 +518,13 @@ ok('切回原生模式后移除 data-dmk-mode 且保存 native', !body.getAttrib
 /* 销毁清理 */
 im.销毁();
 ok('销毁沉浸模式后移除节点并清单例', !doc.getElementById('dmk-immersion') && !win.__DMK_IMMERSION__);
+ok('销毁沉浸模式后解绑全部消息事件',
+  (模拟ST事件.message_edited || []).length === 沉浸前事件计数.message_edited &&
+  (模拟ST事件.message_deleted || []).length === 沉浸前事件计数.message_deleted &&
+  (模拟ST事件.character_message_rendered || []).length === 沉浸前事件计数.character_message_rendered &&
+  (模拟ST事件.user_message_rendered || []).length === 沉浸前事件计数.user_message_rendered &&
+  (模拟ST事件.generation_ended || []).length === 沉浸前事件计数.generation_ended &&
+  (模拟ST事件.stream_token_received || []).length === 沉浸前事件计数.stream_token_received);
 
 console.log('[冒险面板外壳] 通过 ' + 通过 + ' 项，失败 ' + 失败.length + ' 项');
 if (失败.length) {
