@@ -10,7 +10,7 @@
 
 /** 自建图床。上传用「仅原名 + 转 webp」，所以地址可推：
  *  /file/manfan/world.webp —— 固定，不随时间戳变。 */
-export const 图床 = 'https://900037e6.cloudflare-imgbed-6au.pages.dev/';
+export const 图床 = 'https://cloudflare-imgbed-6au.pages.dev/';
 
 // 目前只有图床一个源；回退源未定（2026-11-14），定了往后加。
 export const CDN = [图床];
@@ -26,7 +26,7 @@ export const 地图配置 = {
     路径: 'file/manfan/world.webp',
     备用: [
       'file/manfan/world.png',   // 仅原名上传后若没转成 webp
-      'https://900037e6.cloudflare-imgbed-6au.pages.dev/file/manfan/1794630897656_world.png', // 旧时间戳图，过渡用
+      'https://cloudflare-imgbed-6au.pages.dev/file/manfan/1794630897656_world.png', // 旧时间戳图，过渡用
     ],
     宽: 1448,
     高: 1086,
@@ -49,7 +49,7 @@ export const 地图配置 = {
     路径: 'file/manfan/maze.webp',
     备用: [
       'file/manfan/maze.png',
-      'https://900037e6.cloudflare-imgbed-6au.pages.dev/file/manfan/1794630909064_maze.png',
+      'https://cloudflare-imgbed-6au.pages.dev/file/manfan/1794630909064_maze.png',
     ],
     宽: 1280,
     高: 1920,

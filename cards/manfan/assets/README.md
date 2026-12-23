@@ -6,7 +6,7 @@
 
 | 项 | 值 |
 |---|---|
-| 域名 | `https://900037e6.cloudflare-imgbed-6au.pages.dev` |
+| 域名 | `https://cloudflare-imgbed-6au.pages.dev` |
 | 上传设置 | **命名「仅原名」+ 预处理「转 webp」**（转换失败保留原格式） |
 | URL 形态 | `/file/<目录>/<文件名>.webp`，例 `/file/manfan/world.webp` |
 | 权限 | 公开读，无防盗链 |
@@ -70,7 +70,7 @@ assets/
 
 | 项 | 值 |
 |---|---|
-| 图床 | `https://900037e6.cloudflare-imgbed-6au.pages.dev` |
+| 图床 | `https://cloudflare-imgbed-6au.pages.dev` |
 | 上传目录 | `manfan/portrait`、`manfan/cg`、`manfan/map` |
 | 上传后地址 | `/file/manfan/<毫秒时间戳>_<原名>.<ext>`，例 `/file/manfan/1794630897656_world.png` |
 
