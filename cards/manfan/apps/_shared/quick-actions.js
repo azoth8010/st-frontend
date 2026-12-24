@@ -89,7 +89,6 @@ const 快捷样式 = `
 #${弹窗ID} .qa-rays{position:absolute;width:128px;height:128px;pointer-events:none;opacity:0}
 #${弹窗ID} .qa-slip.is-crit .qa-rays{animation:qaRays .55s ease-out forwards}
 #${弹窗ID} .qa-die-wrap{position:relative;width:72px;height:72px;display:flex;align-items:center;justify-content:center;contain:layout style}
-#${弹窗ID} .qa-die-wrap::after{content:"";position:absolute;bottom:2px;width:42px;height:8px;border-radius:50%;background:rgba(0,0,0,.18);pointer-events:none;z-index:0}
 #${弹窗ID} .qa-die-svg{position:relative;z-index:1;width:68px;height:68px;overflow:visible;transform-origin:center center;will-change:transform;backface-visibility:hidden;transform:translate3d(0,0,0)}
 #${弹窗ID} .qa-die-poly{fill:var(--qa-die-fill);stroke:var(--qa-die-stroke);stroke-width:2.2;stroke-linejoin:round}
 #${弹窗ID} .qa-die-facet{fill:var(--qa-die-facet);stroke:var(--qa-die-stroke);stroke-width:1.3;stroke-linejoin:round}
