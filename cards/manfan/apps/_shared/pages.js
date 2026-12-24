@@ -282,7 +282,8 @@ export const 页面样式 = `
 .dmk-lb-card{position:relative;max-width:min(820px,94vw);max-height:90dvh;display:flex;flex-direction:column;
   background:var(--slip);color:var(--ink);border:1.5px solid var(--crimson);box-shadow:var(--panel-shadow);overflow:hidden}
 .dmk-lb-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:10px 14px;background:var(--ribbon);color:var(--ribbon-ink)}
+  padding:10px 14px;background:var(--slip);color:var(--ink);
+  border-bottom:1px solid var(--hairline-strong)}
 .dmk-lb-hd b{font:700 15px var(--serif);letter-spacing:.08em}
 .dmk-lb-hd small{font:600 12px var(--serif);opacity:.85;margin-left:8px}
 .dmk-lb-x{width:34px;height:34px;flex:0 0 auto;border:1px solid currentColor;background:transparent;color:inherit;
@@ -941,7 +942,7 @@ export function 创建页面渲染器(ctx) {
       }).forEach(function (k) {
         const it = s.人物[k] || {};
         const score = Number(it.好感 || 0);
-        const w = 元素('div', 'dmk-who' + (在场表[k] ? ' is-here' : ''));
+        const w = 元素('div', 'dmk-who');
         w.appendChild(头像块(k));
         const info = 元素('div', 'info');
         const nm = 元素('div', 'nm');

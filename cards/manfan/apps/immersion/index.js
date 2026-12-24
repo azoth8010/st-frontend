@@ -79,7 +79,7 @@ const 图标SVG = {
   日: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.55 1.55M17.52 17.52l1.55 1.55M2 12h2.2M19.8 12H22M4.93 19.07l1.55-1.55M17.52 6.48l1.55-1.55"/></svg>',
   夜: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
   状态: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h14"/></svg>',
-  放大: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
+  放大: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></svg>',
   下角: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.25L6 7.75l3.5-3.5"/></svg>',
   徽章: '<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="27" stroke="var(--im-astro-stroke)" stroke-width="1" stroke-dasharray="3 4"/><circle cx="32" cy="32" r="21" stroke="currentColor" stroke-opacity=".28" stroke-width=".9"/><path d="M32 2v5M32 57v5M2 32h5M57 32h5" stroke="var(--im-gold)" stroke-opacity=".85" stroke-width="1.2" stroke-linecap="round"/><path d="M32 10l1.4 3.2L36.6 14.6l-3.2 1.4L32 19.2l-1.4-3.2-3.2-1.4 3.2-1.4L32 10z" fill="var(--im-gold)" opacity=".92"/><path d="M27 25c0-1.9 1.6-2 1.6-3.8M36.5 24.5c0-1.7 1.4-1.8 1.4-3.4" stroke="currentColor" stroke-opacity=".55" stroke-width="1.15" stroke-linecap="round"/><path d="M18 30h28M21 30h22v7a11 11 0 0 1-22 0v-7z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15.5 30h4M44.5 30h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M24 50l16-4.5M24 45.5L40 50" stroke="currentColor" stroke-opacity=".68" stroke-width="1.35" stroke-linecap="round"/><path d="M32 41.5c1.8 2 2.4 3.2 2.4 4.2a2.4 2.4 0 0 1-4.8 0c0-1 .6-2.2 2.4-4.2z" fill="var(--im-orange)" opacity=".92"/></svg>',
   全局星盘: '<svg viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true"><defs><filter id="imWoodGrain" x="0%" y="0%" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".78" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter></defs><rect width="1280" height="800" filter="url(#imWoodGrain)" opacity=".032"/><circle cx="968" cy="248" r="260" stroke="var(--im-astro-stroke)" stroke-width=".9" stroke-dasharray="4 7"/><circle cx="968" cy="248" r="190" stroke="var(--im-astro-gold)" stroke-width=".8"/><circle cx="290" cy="640" r="320" stroke="var(--im-astro-stroke)" stroke-width=".8" stroke-dasharray="2 6"/><line x1="974" y1="0" x2="948" y2="800" stroke="var(--im-astro-stroke)" stroke-width=".8"/><line x1="112" y1="0" x2="1080" y2="800" stroke="var(--im-astro-gold)" stroke-width=".7"/><path d="M948 248h40M968 228v40" stroke="var(--im-gold)" stroke-opacity=".38" stroke-width="1"/><path d="M936 530h26M949 517v26" stroke="var(--im-astro-stroke)" stroke-width=".9"/></svg>',
@@ -1428,8 +1428,8 @@ export function 挂载沉浸() {
 
   const bgViewBtn = 元素('button', 'im-bg-view is-hide');
   bgViewBtn.type = 'button';
-  bgViewBtn.title = '查看场景全图';
-  bgViewBtn.setAttribute('aria-label', '查看场景全图');
+  bgViewBtn.title = '查看当前场景背景图';
+  bgViewBtn.setAttribute('aria-label', '查看当前场景背景图');
   bgViewBtn.appendChild(静态图标(doc, '放大'));
   bgViewBtn.addEventListener('click', function () {
     const w = 交互.读().世界 || {};
@@ -2388,9 +2388,15 @@ export function 挂载沉浸() {
     try {
       if (mesEl.querySelector && mesEl.querySelector('#mf-setup')) return true;
       const mesid = mesEl.getAttribute ? mesEl.getAttribute('mesid') : null;
+      const isUser = mesEl.getAttribute ? mesEl.getAttribute('is_user') === 'true' : false;
       const text = String(mesEl.textContent || '');
       if (text.includes('【开局向导】')) return true;
-      if ((mesid === '0' || mesid === 0) && text.includes('冒险者登记')) return true;
+      if ((mesid === '0' || mesid === 0) && !isUser) {
+        if (text.includes('冒险者登记')) return true;
+        /* 酒馆助手把 #0 渲染在 iframe 内，父文档查不到 #mf-setup 且 textContent 为空 */
+        if (mesEl.querySelector && mesEl.querySelector('iframe, .TH-render')) return true;
+        if (!读已发建档() && !text.trim()) return true;
+      }
     } catch (e) {}
     return false;
   }
@@ -2469,7 +2475,7 @@ export function 挂载沉浸() {
   }
 
   function 渲染空态向导卡(s, allMes) {
-    const 仅首楼 = allMes.length === 1 && 是向导首楼(allMes[0]);
+    const 仅首楼 = allMes.length === 1 && (是向导首楼(allMes[0]) || String(allMes[0].getAttribute && allMes[0].getAttribute('mesid')) === '0' || !!win.__DMK_SETUP_LOADER__);
     const 已发建档 = 读已发建档();
     const 需要建档 = !已发建档 && (仅首楼 || allMes.length === 0 || !s || !s.就绪);
     if (需要建档 || 向导已结束) {

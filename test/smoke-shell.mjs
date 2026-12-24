@@ -706,10 +706,45 @@ ok('销毁沉浸模式后解绑全部消息事件',
   const 主题钮 = im2Root ? 遍历(im2Root, (n) => n.className === 'im-theme-head', [])[0] : null;
   if (主题钮) 主题钮.click();
   ok('沉浸模式切主题会同步通知内嵌向导', 收到主题.length >= 1);
+  const pagesSrc = fs.readFileSync(path.join(TMP, 'apps', '_shared', 'pages.mjs'), 'utf8');
+  ok('灯箱顶栏随日/夜主题（不再用反色 --ribbon）',
+    pagesSrc.includes('background:var(--slip);color:var(--ink);') && !pagesSrc.includes('padding:10px 14px;background:var(--ribbon)'));
+
+  /* 已结识头像保持蓝绿（不挂 is-here），此刻在场保持红 */
+  im2.切换页面('关系');
+  const im2RelSecs = 遍历(im2Root, (n) => String(n.className).includes('dmk-rel-sec'), []);
+  const knownSec = im2RelSecs.find((sec) => 全文(sec).includes('已结识'));
+  const hereSec = im2RelSecs.find((sec) => 全文(sec).includes('此刻在场'));
+  ok('关系页已结识卡片保留蓝绿（不带 is-here），此刻在场保留红（带 is-here）',
+    !!knownSec && !!hereSec &&
+    遍历(knownSec, (n) => String(n.className).includes('dmk-who is-here'), []).length === 0 &&
+    遍历(hereSec, (n) => String(n.className).includes('dmk-who is-here'), []).length > 0);
+
   im2.销毁();
   ok('销毁沉浸模式会一并销毁内嵌向导', 销毁次数 === 1);
 
+  /* 模拟真机 #0 iframe 壳（父文档看不到 #mf-setup，仅含 iframe 且 textContent 为空） */
+  挂载选项 = null;
+  const mes0Iframe = makeEl('div');
+  mes0Iframe.className = 'mes';
+  mes0Iframe.setAttribute('mesid', '0');
+  mes0Iframe.setAttribute('is_user', 'false');
+  const mes0IframeText = makeEl('div');
+  mes0IframeText.className = 'mes_text';
+  const iframeStub = makeEl('iframe');
+  mes0IframeText.appendChild(iframeStub);
+  mes0Iframe.appendChild(mes0IframeText);
+  mes0Iframe.querySelector = (s) => (s === '.mes_text' ? mes0IframeText : (s.includes('iframe') ? iframeStub : null));
+  chatBox.querySelectorAll = () => [mes0Iframe];
+  const imIf = imMod.挂载沉浸();
+  imIf.显示();
+  imIf.切换页面('剧情');
+  ok('真机 #0 iframe 壳（父文档无 #mf-setup）且 stat_data 已预填仍挂载 B1 向导',
+    !!挂载选项 && 挂载选项.opt.影子根 === true && 挂载选项.opt.内嵌 === true);
+  imIf.销毁();
+
   /* 已发建档消息且仅 #0：不显示查看原生提示 */
+  chatBox.querySelectorAll = () => [mes0];
   globalThis.getVariables = (opt) => (opt && opt.type === 'chat' ? { 迷宫饭_已发建档消息: 1 } : { stat_data: stat });
   const im3 = imMod.挂载沉浸();
   im3.显示();
