@@ -10,7 +10,7 @@
 export const 沉浸令牌CSS = `
 #dmk-immersion{
   --serif:"Crimson Pro","Noto Serif SC","Source Han Serif SC","Songti SC","STSong",Georgia,serif;
-  --display:"Crimson Pro","Noto Serif SC","Source Han Serif SC",Georgia,serif;
+  --display:"Crimson Pro","Georgia","Palatino Linotype","Book Antiqua","Times New Roman","Noto Serif SC","Source Han Serif SC",serif;
   --sans:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
   --mono:"Source Code Pro",ui-monospace,Consolas,monospace;
 
@@ -21,6 +21,12 @@ export const 沉浸令牌CSS = `
                linear-gradient(160deg,#1a262e 0%,#131b21 52%,#0e1419 100%);
   --im-spine-bg:rgba(12,17,22,0.74);
   --im-rail-bg:rgba(10,15,20,0.34);
+  --im-wing-edge:rgba(10,15,20,0.58);
+  --im-wing-mid:rgba(12,18,24,0.28);
+  --im-wing-line:rgba(242,237,225,0.14);
+  --im-geo-left:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 800' preserveAspectRatio='none'%3E%3Cline x1='8' y1='14' x2='8' y2='208' stroke='%23f2ede1' stroke-opacity='.24' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3Cline x1='10' y1='256' x2='10' y2='548' stroke='%23f2ede1' stroke-opacity='.20' stroke-width='0.85' vector-effect='non-scaling-stroke'/%3E%3Cline x1='7' y1='594' x2='7' y2='786' stroke='%23f2ede1' stroke-opacity='.22' stroke-width='0.9' vector-effect='non-scaling-stroke'/%3E%3Cline x1='0' y1='0' x2='76' y2='92' stroke='%23e2a832' stroke-opacity='.34' stroke-width='0.95' vector-effect='non-scaling-stroke'/%3E%3Cline x1='0' y1='34' x2='44' y2='148' stroke='%23f2ede1' stroke-opacity='.12' stroke-width='0.7' vector-effect='non-scaling-stroke'/%3E%3Cline x1='26' y1='168' x2='4' y2='332' stroke='%2335bdf2' stroke-opacity='.24' stroke-width='0.75' vector-effect='non-scaling-stroke'/%3E%3Cline x1='2' y1='520' x2='30' y2='664' stroke='%23f2ede1' stroke-opacity='.13' stroke-width='0.65' vector-effect='non-scaling-stroke'/%3E%3Cline x1='0' y1='796' x2='78' y2='706' stroke='%23e2a832' stroke-opacity='.32' stroke-width='0.9' vector-effect='non-scaling-stroke'/%3E%3Cpolygon points='8,224 12,229 8,234 4,229' fill='none' stroke='%23e2a832' stroke-opacity='.52' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3Cline x1='4' y1='571' x2='14' y2='571' stroke='%23f2ede1' stroke-opacity='.32' stroke-width='0.8' vector-effect='non-scaling-stroke'/%3E%3Ccircle cx='9' cy='571' r='2' fill='%2335bdf2' fill-opacity='.55'/%3E%3C/svg%3E");
+  --im-geo-right:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 800' preserveAspectRatio='none'%3E%3Cline x1='78' y1='12' x2='78' y2='226' stroke='%23f2ede1' stroke-opacity='.24' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3Cline x1='75' y1='266' x2='75' y2='574' stroke='%23f2ede1' stroke-opacity='.20' stroke-width='0.85' vector-effect='non-scaling-stroke'/%3E%3Cline x1='79' y1='618' x2='79' y2='788' stroke='%23f2ede1' stroke-opacity='.24' stroke-width='0.9' vector-effect='non-scaling-stroke'/%3E%3Cline x1='88' y1='2' x2='4' y2='110' stroke='%23e2a832' stroke-opacity='.36' stroke-width='0.95' vector-effect='non-scaling-stroke'/%3E%3Cline x1='88' y1='140' x2='38' y2='276' stroke='%23f2ede1' stroke-opacity='.12' stroke-width='0.65' vector-effect='non-scaling-stroke'/%3E%3Cline x1='62' y1='318' x2='84' y2='492' stroke='%2335bdf2' stroke-opacity='.22' stroke-width='0.7' vector-effect='non-scaling-stroke'/%3E%3Cline x1='88' y1='792' x2='6' y2='690' stroke='%23e2a832' stroke-opacity='.32' stroke-width='0.9' vector-effect='non-scaling-stroke'/%3E%3Cline x1='88' y1='646' x2='44' y2='542' stroke='%23f2ede1' stroke-opacity='.12' stroke-width='0.65' vector-effect='non-scaling-stroke'/%3E%3Ccircle cx='77' cy='246' r='4.5' fill='none' stroke='%23e2a832' stroke-opacity='.48' stroke-width='0.9' vector-effect='non-scaling-stroke'/%3E%3Cline x1='69' y1='246' x2='85' y2='246' stroke='%23e2a832' stroke-opacity='.34' stroke-width='0.75' vector-effect='non-scaling-stroke'/%3E%3Cpolygon points='77,590 81,596 77,602 73,596' fill='none' stroke='%2335bdf2' stroke-opacity='.45' stroke-width='0.95' vector-effect='non-scaling-stroke'/%3E%3Cline x1='74' y1='72' x2='82' y2='72' stroke='%23f2ede1' stroke-opacity='.35' stroke-width='0.8' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --im-geo-head:linear-gradient(90deg,rgba(226,168,50,.48) 0%,rgba(242,237,225,.24) 22%,transparent 34%,rgba(242,237,225,.14) 38%,rgba(242,237,225,.22) 76%,rgba(53,189,242,.30) 92%,transparent 100%);
   --im-charcoal:#0f151a;
   --im-surface-dlg:rgba(20,27,33,0.88);
   --im-surface-user:rgba(19,29,36,0.86);
@@ -49,6 +55,10 @@ export const 沉浸令牌CSS = `
   --im-paper-echo:rgba(242,237,225,.08);
   --im-astro-stroke:rgba(242,237,225,.10);
   --im-astro-gold:rgba(226,168,50,.15);
+  --im-title-mark:rgba(226,168,50,.11);
+  --im-mode-idle-bg:rgba(242,237,225,.09);
+  --im-nav-hover-bg:rgba(53,189,242,.13);
+  --im-gm-bg:rgba(20,27,34,.74);
 
   /* 强调色 */
   --im-crimson:#d6285a;
@@ -110,6 +120,12 @@ export const 沉浸令牌CSS = `
                linear-gradient(160deg,#ecebe7 0%,#e3e2de 55%,#dad9d4 100%);
   --im-spine-bg:rgba(218,217,212,0.82);
   --im-rail-bg:rgba(222,221,216,0.44);
+  --im-wing-edge:rgba(186,184,177,0.34);
+  --im-wing-mid:rgba(206,204,198,0.14);
+  --im-wing-line:rgba(29,32,36,0.11);
+  --im-geo-left:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 800' preserveAspectRatio='none'%3E%3Cline x1='8' y1='14' x2='8' y2='208' stroke='%2323272c' stroke-opacity='.24' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3Cline x1='10' y1='256' x2='10' y2='548' stroke='%2323272c' stroke-opacity='.18' stroke-width='0.85' vector-effect='non-scaling-stroke'/%3E%3Cline x1='7' y1='594' x2='7' y2='786' stroke='%2323272c' stroke-opacity='.22' stroke-width='0.9' vector-effect='non-scaling-stroke'/%3E%3Cline x1='0' y1='0' x2='76' y2='92' stroke='%23a26e1c' stroke-opacity='.38' stroke-width='0.95' vector-effect='non-scaling-stroke'/%3E%3Cline x1='0' y1='34' x2='44' y2='148' stroke='%2323272c' stroke-opacity='.13' stroke-width='0.7' vector-effect='non-scaling-stroke'/%3E%3Cline x1='26' y1='168' x2='4' y2='332' stroke='%23bd1f46' stroke-opacity='.26' stroke-width='0.75' vector-effect='non-scaling-stroke'/%3E%3Cline x1='2' y1='520' x2='30' y2='664' stroke='%2323272c' stroke-opacity='.14' stroke-width='0.65' vector-effect='non-scaling-stroke'/%3E%3Cline x1='0' y1='796' x2='78' y2='706' stroke='%23a26e1c' stroke-opacity='.34' stroke-width='0.9' vector-effect='non-scaling-stroke'/%3E%3Cpolygon points='8,224 12,229 8,234 4,229' fill='none' stroke='%23a26e1c' stroke-opacity='.56' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3Cline x1='4' y1='571' x2='14' y2='571' stroke='%2323272c' stroke-opacity='.34' stroke-width='0.8' vector-effect='non-scaling-stroke'/%3E%3Ccircle cx='9' cy='571' r='2' fill='%23bd1f46' fill-opacity='.52'/%3E%3C/svg%3E");
+  --im-geo-right:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 800' preserveAspectRatio='none'%3E%3Cline x1='78' y1='12' x2='78' y2='226' stroke='%2323272c' stroke-opacity='.24' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3Cline x1='75' y1='266' x2='75' y2='574' stroke='%2323272c' stroke-opacity='.18' stroke-width='0.85' vector-effect='non-scaling-stroke'/%3E%3Cline x1='79' y1='618' x2='79' y2='788' stroke='%2323272c' stroke-opacity='.24' stroke-width='0.9' vector-effect='non-scaling-stroke'/%3E%3Cline x1='88' y1='2' x2='4' y2='110' stroke='%23a26e1c' stroke-opacity='.40' stroke-width='0.95' vector-effect='non-scaling-stroke'/%3E%3Cline x1='88' y1='140' x2='38' y2='276' stroke='%2323272c' stroke-opacity='.13' stroke-width='0.65' vector-effect='non-scaling-stroke'/%3E%3Cline x1='62' y1='318' x2='84' y2='492' stroke='%2324697d' stroke-opacity='.24' stroke-width='0.7' vector-effect='non-scaling-stroke'/%3E%3Cline x1='88' y1='792' x2='6' y2='690' stroke='%23a26e1c' stroke-opacity='.34' stroke-width='0.9' vector-effect='non-scaling-stroke'/%3E%3Cline x1='88' y1='646' x2='44' y2='542' stroke='%2323272c' stroke-opacity='.13' stroke-width='0.65' vector-effect='non-scaling-stroke'/%3E%3Ccircle cx='77' cy='246' r='4.5' fill='none' stroke='%23a26e1c' stroke-opacity='.52' stroke-width='0.9' vector-effect='non-scaling-stroke'/%3E%3Cline x1='69' y1='246' x2='85' y2='246' stroke='%23a26e1c' stroke-opacity='.36' stroke-width='0.75' vector-effect='non-scaling-stroke'/%3E%3Cpolygon points='77,590 81,596 77,602 73,596' fill='none' stroke='%2324697d' stroke-opacity='.48' stroke-width='0.95' vector-effect='non-scaling-stroke'/%3E%3Cline x1='74' y1='72' x2='82' y2='72' stroke='%2323272c' stroke-opacity='.36' stroke-width='0.8' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --im-geo-head:linear-gradient(90deg,rgba(162,110,28,.46) 0%,rgba(35,39,44,.22) 22%,transparent 34%,rgba(35,39,44,.14) 38%,rgba(35,39,44,.20) 76%,rgba(189,31,70,.28) 92%,transparent 100%);
   --im-charcoal:#f1f0ec;
   --im-surface-dlg:rgba(248,247,244,0.95);
   --im-surface-user:rgba(237,240,242,0.95);
@@ -138,6 +154,10 @@ export const 沉浸令牌CSS = `
   --im-paper-echo:rgba(29,32,36,.055);
   --im-astro-stroke:rgba(29,32,36,.09);
   --im-astro-gold:rgba(162,110,28,.16);
+  --im-title-mark:rgba(189,31,70,.085);
+  --im-mode-idle-bg:rgba(29,32,36,.08);
+  --im-nav-hover-bg:rgba(36,105,125,.10);
+  --im-gm-bg:rgba(250,249,245,.86);
 
   --im-crimson:#bd1f46;
   --im-crimson-dark:#931436;
