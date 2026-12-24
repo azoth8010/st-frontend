@@ -88,8 +88,9 @@ const 快捷样式 = `
 }
 #${弹窗ID} .qa-rays{position:absolute;width:128px;height:128px;pointer-events:none;opacity:0}
 #${弹窗ID} .qa-slip.is-crit .qa-rays{animation:qaRays .55s ease-out forwards}
-#${弹窗ID} .qa-die-wrap{position:relative;width:72px;height:72px;display:flex;align-items:center;justify-content:center}
-#${弹窗ID} .qa-die-svg{width:68px;height:68px;overflow:visible;filter:drop-shadow(2px 3px 0 rgba(0,0,0,.22));transform-origin:center center}
+#${弹窗ID} .qa-die-wrap{position:relative;width:72px;height:72px;display:flex;align-items:center;justify-content:center;contain:layout style}
+#${弹窗ID} .qa-die-wrap::after{content:"";position:absolute;bottom:2px;width:42px;height:8px;border-radius:50%;background:rgba(0,0,0,.18);pointer-events:none;z-index:0}
+#${弹窗ID} .qa-die-svg{position:relative;z-index:1;width:68px;height:68px;overflow:visible;transform-origin:center center;will-change:transform;backface-visibility:hidden;transform:translate3d(0,0,0)}
 #${弹窗ID} .qa-die-poly{fill:var(--qa-die-fill);stroke:var(--qa-die-stroke);stroke-width:2.2;stroke-linejoin:round}
 #${弹窗ID} .qa-die-facet{fill:var(--qa-die-facet);stroke:var(--qa-die-stroke);stroke-width:1.3;stroke-linejoin:round}
 #${弹窗ID} .qa-die-line{stroke:var(--qa-die-stroke);stroke-width:1.15}
@@ -101,7 +102,7 @@ const 快捷样式 = `
 #${弹窗ID} .qa-slip.is-fumble .qa-die-facet{fill:#5f131e;stroke:#2b2e33}
 #${弹窗ID} .qa-slip.is-fumble .qa-die-line{stroke:#f2c9cf}
 #${弹窗ID} .qa-die-num{
-  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;
   font:900 italic 22px/1 Georgia,"Noto Serif SC",serif;font-variant-numeric:tabular-nums;
   color:var(--qa-ink);pointer-events:none;
 }
@@ -379,15 +380,19 @@ export function 打开D100快掷(doc, win, 选项) {
     running = false;
     const str = 格式化D100(val);
     lastStr = str;
-    dieT.style.transform = 'translateY(0px) rotate(0deg)';
-    dieU.style.transform = 'translateY(0px) rotate(0deg)';
+    dieT.style.transform = 'translate3d(0,0,0) rotate(0deg)';
+    dieU.style.transform = 'translate3d(0,0,0) rotate(0deg)';
     numT.textContent = str[0];
     numU.textContent = str[1];
     const r = 判定结果签(val);
     slip.classList.remove('is-crit', 'is-fumble', 'anim-settle', 'anim-nudge');
     if (r.cls) slip.classList.add(r.cls);
-    try { void slip.offsetWidth; } catch (e) { /* 忽略 */ }
-    slip.classList.add(r.cls === 'is-fumble' ? 'anim-nudge' : 'anim-settle');
+    const animCls = r.cls === 'is-fumble' ? 'anim-nudge' : 'anim-settle';
+    if (typeof w.requestAnimationFrame === 'function') {
+      w.requestAnimationFrame(function () { slip.classList.add(animCls); });
+    } else {
+      slip.classList.add(animCls);
+    }
     tag.textContent = r.text;
     tag.style.color = r.color;
     hint.textContent = '结果：' + str + (val === 100 ? '（视作 100）' : '');
@@ -418,8 +423,8 @@ export function 打开D100快掷(doc, win, 选项) {
       const eU = 1 - Math.pow(1 - pU, 3);
       const bT = pT < 1 ? -Math.abs(Math.sin(pT * Math.PI * 2.2)) * 8 * (1 - pT) : 0;
       const bU = pU < 1 ? -Math.abs(Math.sin(pU * Math.PI * 2.6)) * 10 * (1 - pU) : 0;
-      dieT.style.transform = 'translateY(' + bT.toFixed(1) + 'px) rotate(' + ((1 - eT) * -420).toFixed(1) + 'deg)';
-      dieU.style.transform = 'translateY(' + bU.toFixed(1) + 'px) rotate(' + ((1 - eU) * 540).toFixed(1) + 'deg)';
+      dieT.style.transform = 'translate3d(0,' + bT.toFixed(1) + 'px,0) rotate(' + ((1 - eT) * -420).toFixed(1) + 'deg)';
+      dieU.style.transform = 'translate3d(0,' + bU.toFixed(1) + 'px,0) rotate(' + ((1 - eU) * 540).toFixed(1) + 'deg)';
 
       if (pT < 1 && now - lastFlipT > 45 + pT * 110) {
         numT.textContent = String(Math.floor(Math.random() * 10));

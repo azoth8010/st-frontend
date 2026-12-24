@@ -619,6 +619,14 @@ if (imCompIcons[1]) {
   if (d100Close) d100Close.click();
   ok('关闭 D100 弹窗后清除 DOM', !doc.getElementById('dmk-d100-pop'));
 }
+/* 关闭原生抽屉不得注销 __DMK_ACTIONS__（避免原生状态条投掷按钮失效） */
+const qaModSrc = fs.readFileSync(path.join(TMP, 'apps', '_shared', 'quick-actions.mjs'), 'utf8');
+ok('D100 旋转骰 SVG 移除逐帧 drop-shadow 滤镜并启用 translate3d',
+  !qaModSrc.includes('filter:drop-shadow(') && qaModSrc.includes('translate3d('));
+api.开();
+api.关();
+ok('关闭原生抽屉后宿主快捷入口 __DMK_ACTIONS__ 仍可用',
+  !!win.__DMK_ACTIONS__ && typeof win.__DMK_ACTIONS__.投掷 === 'function' && typeof win.__DMK_ACTIONS__.扎营 === 'function');
 const imSetOpen2 = 遍历(imRoot, (n) => n.tagName === 'BUTTON' && n.getAttribute('aria-label') === '设置', [])[0];
 if (imSetOpen2) {
   imSetOpen2.click();
