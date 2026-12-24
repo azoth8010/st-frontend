@@ -23,6 +23,7 @@ function 复制(源相对, 目标相对) {
 复制('dice.js', 'dice.mjs');
 复制(path.join('apps', '_shared', 'tokens.js'), path.join('apps', '_shared', 'tokens.mjs'));
 复制(path.join('apps', '_shared', 'interaction.js'), path.join('apps', '_shared', 'interaction.mjs'));
+复制(path.join('apps', '_shared', 'quick-actions.js'), path.join('apps', '_shared', 'quick-actions.mjs'));
 复制(path.join('apps', '_shared', 'pages.js'), path.join('apps', '_shared', 'pages.mjs'));
 复制(path.join('apps', 'immersion', 'tokens.js'), path.join('apps', 'immersion', 'tokens.mjs'));
 复制(path.join('apps', 'immersion', 'index.js'), path.join('apps', 'immersion', 'index.mjs'));
@@ -588,6 +589,45 @@ ok('非对白旁白与内嵌引用不误挂 NPC 头像',
 const imStreamAll = 全文(imStream);
 ok('过滤 TH-render / pre / 显示前端代码块<body> / mz-sb 源码（含纯代码块楼层）',
   !imStreamAll.includes('显示前端代码块') && !imStreamAll.includes('mz-sb') && !imStreamAll.includes('function 扫'));
+
+/* HP 红色与分母对比度 + 快捷按钮（扎营/投掷） + 设置页暗骰池预览 */
+const imStyleAll = 遍历(imRoot, (n) => n.tagName === 'STYLE', []).map((s) => s.textContent).join('\n');
+ok('沉浸模式 HP 当前值使用朱绯红且分母提高对比度',
+  imStyleAll.includes('.im-vg.hp .im-vg-n{color:var(--im-crimson)}') &&
+  imStyleAll.includes('.im-vg-n small{font:700 12px/1 var(--display);color:var(--im-ivory-2);opacity:.84'));
+const imComp = 遍历(imRoot, (n) => n.className === 'im-composer', [])[0];
+const imCompRight = imComp ? 遍历(imComp, (n) => n.className === 'im-comp-right', [])[0] : null;
+const imCompIcons = imCompRight ? 遍历(imCompRight, (n) => n.className === 'im-comp-ico', []) : [];
+ok('沉浸模式底栏右侧依次为 扎营 / 投掷 / 发送',
+  !!imCompRight && imCompIcons.length === 2 &&
+  imCompRight.children[2] && imCompRight.children[2].className === 'im-send');
+ok('宿主窗口挂载 __DMK_ACTIONS__ 供原生状态条调用',
+  !!win.__DMK_ACTIONS__ && typeof win.__DMK_ACTIONS__.扎营 === 'function' && typeof win.__DMK_ACTIONS__.投掷 === 'function');
+const imInputEl = 遍历(imRoot, (n) => n.className === 'im-input', [])[0];
+if (imCompIcons[0] && imInputEl) {
+  imInputEl.value = '';
+  imCompIcons[0].click();
+  ok('扎营填入中性行动语且不含「生火守夜」',
+    imInputEl.value.includes('扎营休整') && !imInputEl.value.includes('生火守夜'));
+}
+if (imCompIcons[1]) {
+  imCompIcons[1].click();
+  const d100Pop = doc.getElementById('dmk-d100-pop');
+  const d100Dice = d100Pop ? 遍历(d100Pop, (n) => n.className === 'qa-die-wrap', []) : [];
+  ok('投掷打开双十面棱骰 D100 弹窗（仅 D100）', !!d100Pop && d100Dice.length === 2 && 全文(d100Pop).includes('D100'));
+  const d100Close = d100Pop ? 遍历(d100Pop, (n) => n.className === 'qa-close', [])[0] : null;
+  if (d100Close) d100Close.click();
+  ok('关闭 D100 弹窗后清除 DOM', !doc.getElementById('dmk-d100-pop'));
+}
+const imSetOpen2 = 遍历(imRoot, (n) => n.tagName === 'BUTTON' && n.getAttribute('aria-label') === '设置', [])[0];
+if (imSetOpen2) {
+  imSetOpen2.click();
+  const poolBox = 遍历(imRoot, (n) => n.className === 'dmk-pool-box', [])[0];
+  const poolReroll = poolBox ? 遍历(poolBox, (n) => n.className === 'dmk-pool-reroll', [])[0] : null;
+  ok('沉浸模式设置页含暗骰池预览与重摇按钮', !!poolBox && !!poolReroll);
+  const imSetX2 = 遍历(imRoot, (n) => n.className === 'im-set-x', [])[0];
+  if (imSetX2) imSetX2.click();
+}
 
 /* 返回原生模式时清理 data-dmk-mode 并恢复 */
 const 原生钮 = 遍历(imRoot, (n) => n.tagName === 'BUTTON' && 全文(n).trim() === '原生', [])[0];

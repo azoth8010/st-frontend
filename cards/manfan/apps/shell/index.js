@@ -15,7 +15,8 @@
 
 import { 样式Token } from '../_shared/tokens.js';
 import * as 交互 from '../_shared/interaction.js';
-import { 骰子已开, 设骰子开关, 挂载骰子 } from '../../dice.js';
+import { 骰子已开, 设骰子开关, 挂载骰子, 读池, 掷一轮, 订阅骰池 } from '../../dice.js';
+import { 构建暗骰池预览块, 挂载宿主快捷入口, 卸载宿主快捷入口 } from '../_shared/quick-actions.js';
 import { 主页表, 页面样式, 创建页面渲染器, 创建灯箱控制器 } from '../_shared/pages.js';
 
 const 根ID = 'dmk-root';
@@ -388,6 +389,7 @@ export function 挂载() {
   });
 
   应用主题(状态.主题, false);
+  挂载宿主快捷入口(win, doc);
 
   主题钮.addEventListener('click', function () {
     应用主题(状态.主题 === 'dark' ? 'light' : 'dark', true);
@@ -497,6 +499,7 @@ export function 挂载() {
     } else {
       灯箱.关灯箱();
       关设置();
+      卸载宿主快捷入口(win, doc);
       状态.滚 = body.scrollTop || 0;
     }
   }
@@ -565,6 +568,7 @@ export function 挂载() {
   /* ---- 设置弹窗 ---- */
   let 设置层 = null;
   let 设置主题Btn = null;
+  let 设置骰池块 = null;
   function 刷新设置主题字() {
     if (设置主题Btn) 设置主题Btn.textContent = 状态.主题 === 'dark' ? '切回日间（素白）' : '切到夜间（石青）';
   }
@@ -611,11 +615,15 @@ export function 挂载() {
       状态.骰子 = 设骰子开关(!状态.骰子);
       开关.classList.toggle('dmk-on', 状态.骰子);
       开关.setAttribute('aria-pressed', String(状态.骰子));
+      if (设置骰池块) 设置骰池块.刷新();
     });
     const 行骰 = 元素('div', 'dmk-row');
     行骰.appendChild(元素('span', 'k', '暗骰池'));
     行骰.appendChild(开关);
     bd.appendChild(行骰);
+
+    设置骰池块 = 构建暗骰池预览块({ doc, 元素, 清空, 读池, 掷一轮, 订阅骰池, 骰子已开 });
+    bd.appendChild(设置骰池块.node);
 
     const 行图 = 元素('div', 'dmk-row');
     行图.appendChild(元素('span', 'k', '图床'));
@@ -634,6 +642,7 @@ export function 挂载() {
   });
 
   function 关设置() {
+    if (设置骰池块) { 设置骰池块.销毁(); 设置骰池块 = null; }
     if (设置层 && 设置层.parentNode) 设置层.parentNode.removeChild(设置层);
     设置层 = null;
     设置主题Btn = null;
@@ -710,6 +719,7 @@ export function 挂载() {
       try { 自身窗.removeEventListener('unload', 卸载处理); } catch (e) { /* 忽略 */ }
       灯箱.关灯箱();
       关设置();
+      卸载宿主快捷入口(win, doc);
       try {
         const 提示 = doc.querySelector('.dmk-toast');
         if (提示 && 提示.parentNode) 提示.parentNode.removeChild(提示);

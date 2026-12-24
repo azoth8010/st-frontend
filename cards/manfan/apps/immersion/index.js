@@ -15,7 +15,8 @@
 import { 深度名, 格式化时刻 } from '../../adapter.js';
 import * as 交互 from '../_shared/interaction.js';
 import { 头像地址, 角色slug, 菜原图地址, 菜缩略图地址 } from '../../map-config.js';
-import { 骰子已开, 设骰子开关 } from '../../dice.js';
+import { 骰子已开, 设骰子开关, 读池, 掷一轮, 订阅骰池 } from '../../dice.js';
+import { 触发扎营, 打开D100快掷, 销毁快掷弹窗, 构建暗骰池预览块, 挂载宿主快捷入口 } from '../_shared/quick-actions.js';
 import { 主页表, 页面样式, 创建页面渲染器, 创建灯箱控制器 } from '../_shared/pages.js';
 import { 沉浸令牌CSS } from './tokens.js';
 
@@ -48,6 +49,8 @@ const 图标SVG = {
   齿轮: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   关: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   重写: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+  扎营: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 3.2L12 7l2.8-3.8"/><path d="M4.2 19.8L12 6.8l7.8 13"/><path d="M2 19.8h20"/><path d="M9.2 19.8L12 13l2.8 6.8z" fill="currentColor" fill-opacity=".35"/></svg>',
+  投掷: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(-10 12 12)"><rect x="4" y="4" width="16" height="16" rx="3.2"/><circle cx="8.6" cy="8.6" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.4" cy="8.6" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="8.6" cy="15.4" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.4" cy="15.4" r="1.4" fill="currentColor" stroke="none"/></g></svg>',
   日: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.55 1.55M17.52 17.52l1.55 1.55M2 12h2.2M19.8 12H22M4.93 19.07l1.55-1.55M17.52 6.48l1.55-1.55"/></svg>',
   夜: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
   状态: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h14"/></svg>',
@@ -553,8 +556,8 @@ const 布局样式 = `
 /* ===== 底部斜切集成输入条（左右飞白印章配对：重写 + 发送） ===== */
 .im-composer{
   position:relative;z-index:3;flex:0 0 auto;
-  display:flex;align-items:center;gap:12px;
-  padding:9px 20px;
+  display:flex;align-items:center;gap:8px;
+  padding:8px 14px;
   background:var(--im-surface-comp);
   box-shadow:var(--im-card-shadow),inset 0 0 0 1px var(--im-outline-var);
   clip-path:polygon(10px 1px,100% 0%,calc(100% - 10px) 99%,0% 100%);
@@ -564,14 +567,23 @@ const 布局样式 = `
   background:var(--im-edge-top) center/100% 100% no-repeat;opacity:.6;
 }
 .im-comp-tools{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.im-comp-right{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.im-comp-ico{
+  width:32px;height:32px;flex:0 0 32px;padding:0;cursor:pointer;
+  border:1px solid var(--im-outline);border-radius:2px;background:transparent;color:var(--im-ivory-2);
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:color 120ms ease,border-color 120ms ease,background 120ms ease,transform 120ms ease;
+}
+.im-comp-ico svg{width:16px;height:16px;display:block;flex:0 0 16px}
+.im-comp-ico:hover{color:var(--im-ivory);border-color:var(--im-gold);background:var(--im-nav-hover-bg);transform:translateY(-1px)}
 .im-regen-btn{
-  display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;border:0;cursor:pointer;
-  padding:8px 18px;transform:rotate(-1.2deg);
+  display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;border:0;cursor:pointer;
+  padding:7px 12px;transform:rotate(-1.2deg);
   background:var(--im-brush-regen) center/100% 100% no-repeat;
-  color:var(--im-regen-ink);font:800 13.5px/1 var(--serif);letter-spacing:.1em;white-space:nowrap;
+  color:var(--im-regen-ink);font:800 13px/1 var(--serif);letter-spacing:.08em;white-space:nowrap;
   transition:transform 120ms ease,filter 120ms ease;
 }
-.im-regen-btn svg{width:14px;height:14px;display:block}
+.im-regen-btn svg{width:13px;height:13px;display:block}
 .im-regen-btn:hover{transform:translateY(-1px) rotate(0deg);filter:brightness(1.06)}
 .im-input{
   flex:1;min-width:0;min-height:36px;max-height:96px;resize:none;
@@ -581,9 +593,9 @@ const 布局样式 = `
 .im-input::placeholder{color:var(--im-muted)}
 .im-send{
   flex:0 0 auto;border:0;cursor:pointer;
-  padding:9px 26px;color:#fff7f5;
+  padding:8px 18px;color:#fff7f5;
   background:var(--im-brush-send) center/100% 100% no-repeat;
-  font:800 14px/1 var(--sans);letter-spacing:.12em;
+  font:800 13.5px/1 var(--sans);letter-spacing:.1em;
   transition:transform 120ms ease,filter 120ms ease;
 }
 .im-send:hover{transform:translateY(-1px);filter:brightness(1.1)}
@@ -643,7 +655,8 @@ const 布局样式 = `
   transform:skewX(-6deg);
 }
 .im-vg-n b{font:900 italic 25px/.92 var(--display);letter-spacing:-.02em}
-.im-vg-n small{font:700 11.5px/1 var(--display);opacity:.58;transform:translateY(1px)}
+.im-vg-n small{font:700 12px/1 var(--display);color:var(--im-ivory-2);opacity:.84;transform:translateY(1px)}
+.im-vg.hp .im-vg-n{color:var(--im-crimson)}
 .im-vg.mp .im-vg-n{color:var(--im-cyan)}
 .im-vg.sat .im-vg-n,.im-vg.low .im-vg-n{color:var(--im-orange-text)}
 .im-vg.mor .im-vg-n{color:var(--im-gold)}
@@ -873,14 +886,17 @@ const 布局样式 = `
   .im-bubble-user{max-width:82%;padding:10px 16px}
 
   /* 保持单行输入条：紧致不折行、不出现竖向滚动条箭头 */
-  .im-composer{padding:6px 8px;gap:6px;clip-path:none}
-  .im-regen-btn{padding:7px 10px;font-size:12px;gap:3px}
-  .im-regen-btn svg{width:13px;height:13px}
+  .im-composer{padding:6px 6px;gap:5px;clip-path:none}
+  .im-comp-right{gap:4px}
+  .im-comp-ico{width:30px;height:30px;flex:0 0 30px;padding:0}
+  .im-comp-ico svg{width:16px;height:16px;flex:0 0 16px}
+  .im-regen-btn{padding:6px 8px;font-size:11.5px;gap:3px}
+  .im-regen-btn svg{width:12px;height:12px}
   .im-input{
     height:34px;min-height:34px;max-height:34px;padding:6px 4px;
     font-size:13.5px;line-height:22px;overflow:hidden;white-space:nowrap;
   }
-  .im-send{padding:8px 13px;font-size:12.5px;letter-spacing:.08em}
+  .im-send{padding:7px 10px;font-size:12px;letter-spacing:.06em}
   .im-bnav{display:grid}
 }
 `;
@@ -1439,11 +1455,41 @@ export function 挂载沉浸() {
   sendBtn.type = 'button';
   sendBtn.addEventListener('click', 发送行动);
 
+  function 填入沉浸输入(文本, 提示) {
+    const 现有 = String(inputEl.value || '').replace(/\s+$/, '');
+    inputEl.value = 现有 ? 现有 + '\n' + 文本 : 文本;
+    try { inputEl.focus(); } catch (e) {}
+    try { inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length); } catch (e) {}
+    交互.轻提示(提示 || '已填进输入框');
+  }
+
+  const campBtn = 元素('button', 'im-comp-ico');
+  campBtn.type = 'button';
+  campBtn.title = '扎营休整';
+  campBtn.setAttribute('aria-label', '填入扎营行动');
+  campBtn.appendChild(静态图标(doc, '扎营'));
+  campBtn.addEventListener('click', function () { 触发扎营(填入沉浸输入); });
+
+  const rollBtn = 元素('button', 'im-comp-ico');
+  rollBtn.type = 'button';
+  rollBtn.title = '随手掷一颗 D100';
+  rollBtn.setAttribute('aria-label', '随手掷一颗 D100');
+  rollBtn.appendChild(静态图标(doc, '投掷'));
+  rollBtn.addEventListener('click', function () {
+    打开D100快掷(doc, win, { 主题: 状态.主题, 填入: 填入沉浸输入 });
+  });
+
+  const compRight = 元素('div', 'im-comp-right');
+  compRight.appendChild(campBtn);
+  compRight.appendChild(rollBtn);
+  compRight.appendChild(sendBtn);
+
   composer.appendChild(compTools);
   composer.appendChild(inputEl);
-  composer.appendChild(sendBtn);
+  composer.appendChild(compRight);
   stage.appendChild(composer);
   root.appendChild(stage);
+  挂载宿主快捷入口(win, doc);
 
   /* ===== 右栏（PC 常驻；手机端由横幅速览条+底栏直达，无重复抽屉） ===== */
   const rail = 元素('aside', 'im-rail');
@@ -1573,7 +1619,9 @@ export function 挂载沉浸() {
     } catch (e) { 交互.轻提示('打开变量管理器失败。'); }
   }
 
+  let 设置骰池块 = null;
   function 关设置() {
+    if (设置骰池块) { 设置骰池块.销毁(); 设置骰池块 = null; }
     if (设置层 && 设置层.parentNode) 设置层.parentNode.removeChild(设置层);
     设置层 = null;
   }
@@ -1673,9 +1721,13 @@ export function 挂载沉浸() {
     sw.addEventListener('click', function () {
       状态.骰子 = 设骰子开关(!状态.骰子);
       sw.setAttribute('aria-pressed', String(状态.骰子));
+      if (设置骰池块) 设置骰池块.刷新();
     });
     diceRow.appendChild(sw);
     bd.appendChild(diceRow);
+
+    设置骰池块 = 构建暗骰池预览块({ doc, 元素, 清空: 清空节点, 读池, 掷一轮, 订阅骰池, 骰子已开 });
+    bd.appendChild(设置骰池块.node);
 
     const themeRow = 元素('div', 'im-set-row');
     themeRow.appendChild(元素('span', 'k', '日夜主题'));
@@ -2491,6 +2543,7 @@ export function 挂载沉浸() {
       解绑聊天观察();
       灯箱.关灯箱();
       关设置();
+      销毁快掷弹窗(doc);
       if (doc.body.getAttribute('data-dmk-mode') === 'immersion') doc.body.removeAttribute('data-dmk-mode');
       恢复宿主滚动();
     } else if (状态.显示) 显();
@@ -2580,6 +2633,7 @@ export function 挂载沉浸() {
       try { 自身窗.removeEventListener('unload', 卸载处理); } catch (e) {}
       灯箱.关灯箱();
       关设置();
+      销毁快掷弹窗(doc);
       if (doc.body.getAttribute('data-dmk-mode') === 'immersion') doc.body.removeAttribute('data-dmk-mode');
       恢复宿主滚动();
       头像缓存.clear();
