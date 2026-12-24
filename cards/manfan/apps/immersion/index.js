@@ -337,6 +337,7 @@ const 布局样式 = `
 .im-bubble-npc::before{top:-1px}
 .im-bubble-npc::after{bottom:-1px;transform:scaleX(-1)}
 .im-bubble-npc p{margin:0;font:500 15px/1.7 var(--sans);color:var(--im-ivory);word-break:break-word;white-space:pre-wrap}
+.im-dlg-act{color:var(--im-muted);font-size:.93em}
 
 .im-bubble-user{
   position:relative;max-width:min(520px,76%);padding:13px 26px 14px;
@@ -885,6 +886,121 @@ function 提取背景URL(世界) {
 }
 
 const 对白正则 = /^([^\s:：「『“"（）()]{1,10})\s*[：:]\s*([「『“"][\s\S]+[」』”"])$/;
+
+const 跳过类名列表 = [
+  'mz-sb',
+  'TH-render',
+  'TH-collapse-code-block-button',
+  'TH-code-block',
+  'code-block-wrapper',
+  'code-block-header',
+  'code-copy',
+  'mes_code',
+  'mes_iframe',
+];
+
+const 跳过子选择器 = [
+  'figure[data-id]', '.mz-cgw', '.custom-mz-cgw', '.mz-qw', '.custom-mz-qw', '.mz-d', '.custom-mz-d',
+  'pre', 'iframe', 'style', 'script', 'textarea', 'noscript',
+].concat(跳过类名列表.flatMap((c) => ['.' + c, '.custom-' + c])).join(', ');
+
+function 收集已知角色名(人物表, 在场表) {
+  const 集合 = new Set();
+  Object.keys(角色slug || {}).forEach((k) => { if (k) 集合.add(k); });
+  if (人物表) Object.keys(人物表).forEach((k) => { if (k) 集合.add(k); });
+  if (在场表) Object.keys(在场表).forEach((k) => { if (k) 集合.add(k); });
+  return Array.from(集合).sort((a, b) => b.length - a.length);
+}
+
+function 查最早角色名(片段, 名单, 最大偏移) {
+  let 命中 = '';
+  let 最早 = Infinity;
+  let 最长 = 0;
+  for (let i = 0; i < 名单.length; i++) {
+    const 名 = 名单[i];
+    const idx = 片段.indexOf(名);
+    if (idx < 0 || idx > 最大偏移) continue;
+    if (idx < 最早 || (idx === 最早 && 名.length > 最长)) {
+      最早 = idx;
+      最长 = 名.length;
+      命中 = 名;
+    }
+  }
+  return 命中;
+}
+
+function 解析对白行(line, 人物表, 在场表) {
+  const t = String(line || '').trim();
+  if (!t) return null;
+  const m1 = t.match(对白正则);
+  if (m1 && 是已知角色(m1[1], 人物表, 在场表)) {
+    return { speaker: m1[1], content: m1[2], mixed: false };
+  }
+  const 名单 = 收集已知角色名(人物表, 在场表);
+  if (!名单.length) return null;
+
+  const openRe = /[「『“"]/;
+  const closeRe = /[」』”"]/;
+  const openMatch = t.match(openRe);
+  if (!openMatch) return null;
+  const openIdx = openMatch.index;
+
+  /* 规则 2：段首角色名 + 动作 + 冒号 + 引号对白（例：玛露希尔深吸一口气……喊了一句：“莱欧斯！”） */
+  if (openIdx > 0) {
+    const prefix = t.slice(0, openIdx).replace(/\s+$/, '');
+    if (/[：:]$/.test(prefix) && closeRe.test(t.slice(openIdx + 1))) {
+      for (let i = 0; i < 名单.length; i++) {
+        const 名 = 名单[i];
+        if (prefix.startsWith(名)) {
+          return { speaker: 名, content: t, mixed: true };
+        }
+      }
+    }
+    return null;
+  }
+
+  /* 规则 3：引号起头 + 句中/句尾归属（例：“他没买干粮。”齐尔查克……，“别理他。”） */
+  const rest = t.slice(1);
+  const closeMatch = rest.match(closeRe);
+  if (!closeMatch) return null;
+  const tail = rest.slice(closeMatch.index + 1);
+  if (!tail.trim()) return null;
+  const nextOpen = tail.search(openRe);
+  const gap = (nextOpen >= 0 ? tail.slice(0, nextOpen) : tail).trim();
+  if (!gap) return null;
+  const hit = 查最早角色名(gap, 名单, 18);
+  if (!hit) return null;
+  return { speaker: hit, content: t, mixed: true };
+}
+
+function 是代码提示文本(txt) {
+  const s = String(txt || '').trim();
+  if (!s) return false;
+  if (/^(?:显示|隐藏)前端代码块(?:<[^>]*>)?/.test(s) && s.length < 80) return true;
+  if (/^<div\s+class=["']mz-sb["']/i.test(s)) return true;
+  if (/^function\s+扫\s*\(\)/.test(s)) return true;
+  return false;
+}
+
+function 节点匹配类(el, name) {
+  if (!el || !el.classList) return false;
+  return el.classList.contains(name) || el.classList.contains('custom-' + name);
+}
+
+function 是前端代码块节点(node, tag) {
+  if (tag === 'STYLE' || tag === 'SCRIPT' || tag === 'PRE' || tag === 'IFRAME' || tag === 'TEXTAREA' || tag === 'NOSCRIPT') {
+    return true;
+  }
+  for (let i = 0; i < 跳过类名列表.length; i++) {
+    if (节点匹配类(node, 跳过类名列表[i])) return true;
+  }
+  if (tag === 'CODE') {
+    const c = String(node.textContent || '');
+    if (/mz-sb|<body>|<style>|<script>|function\s+扫\s*\(/i.test(c)) return true;
+  }
+  if (是代码提示文本(node.textContent)) return true;
+  return false;
+}
 
 function 是已知角色(名, 人物表, 在场表) {
   const n = String(名 || '').trim();
@@ -1854,13 +1970,24 @@ export function 挂载沉浸() {
     return wrap;
   }
 
-  function 创建NPC对白(speaker, line) {
+  function 创建NPC对白(speaker, line, mixed) {
     const row = 元素('div', 'im-dlg is-npc');
     row.appendChild(创建头像框(speaker, 'im-ava'));
     const body = 元素('div', 'im-dlg-body');
     body.appendChild(元素('div', 'im-spk-tag', speaker));
     const bubble = 元素('div', 'im-bubble-npc');
-    bubble.appendChild(元素('p', null, line));
+    const p = 元素('p');
+    if (mixed) {
+      const segs = String(line || '').split(/([「『“"][^」』”"]*[」』”"])/g);
+      segs.forEach(function (seg) {
+        if (!seg) return;
+        if (/^[「『“"][\s\S]*[」』”"]$/.test(seg)) p.appendChild(doc.createTextNode(seg));
+        else p.appendChild(元素('span', 'im-dlg-act', seg));
+      });
+    } else {
+      p.textContent = String(line || '');
+    }
+    bubble.appendChild(p);
     body.appendChild(bubble);
     row.appendChild(body);
     return row;
@@ -1915,21 +2042,16 @@ export function 挂载沉浸() {
     }
     lines.forEach(function (raw) {
       const t = raw.trim();
-      if (!t) return;
-      const m = t.match(对白正则);
-      if (m && 是已知角色(m[1], s.人物, s.在场)) {
+      if (!t || 是代码提示文本(t)) return;
+      const dlg = 解析对白行(t, s.人物, s.在场);
+      if (dlg) {
         冲刷旁白();
-        outArr.push(创建NPC对白(m[1], m[2]));
+        outArr.push(创建NPC对白(dlg.speaker, dlg.content, dlg.mixed));
       } else {
         narrBuf.push(t);
       }
     });
     冲刷旁白();
-  }
-
-  function 节点匹配类(el, name) {
-    if (!el || !el.classList) return false;
-    return el.classList.contains(name) || el.classList.contains('custom-' + name);
   }
 
   function 构建楼层内容(mesEl, s) {
@@ -1943,6 +2065,7 @@ export function 挂载沉浸() {
     }
 
     const blocks = [];
+    let 跳过代码 = false;
     let inlineNarr = null;
     function 结束旁白() {
       if (inlineNarr && inlineNarr.childNodes && inlineNarr.childNodes.length) blocks.push(inlineNarr);
@@ -1958,18 +2081,15 @@ export function 挂载沉浸() {
       if (node.nodeType === 3) {
         const txt = String(node.textContent || '');
         if (!txt.trim()) return;
-        const hasDlg = txt.split(/\n+/).some((l) => {
-          const m = l.trim().match(对白正则);
-          return m && 是已知角色(m[1], s.人物, s.在场);
-        });
+        if (是代码提示文本(txt)) { 跳过代码 = true; return; }
+        const hasDlg = txt.split(/\n+/).some((l) => !!解析对白行(l, s.人物, s.在场));
         if (hasDlg) { 结束旁白(); 解析文本行(txt, blocks, s); }
         else 确保旁白().appendChild(元素('p', 'im-narr', txt.trim()));
         return;
       }
       if (node.nodeType !== 1) return;
       const tag = String(node.tagName || '').toUpperCase();
-      if (tag === 'STYLE' || tag === 'SCRIPT') return;
-      if (节点匹配类(node, 'mz-sb')) return;
+      if (是前端代码块节点(node, tag)) { 跳过代码 = true; return; }
 
       if (节点匹配类(node, 'mz-d')) {
         确保旁白().appendChild(创建判定徽章(node));
@@ -1992,10 +2112,11 @@ export function 挂载沉浸() {
       }
 
       if (tag === 'P' || tag === 'DIV' || tag === 'SECTION' || tag === 'BLOCKQUOTE') {
-        const 仅文本 = !node.querySelector || !node.querySelector('figure[data-id], .mz-cgw, .custom-mz-cgw, .mz-qw, .custom-mz-qw, .mz-d, .custom-mz-d, .mz-sb, .custom-mz-sb');
+        const 仅文本 = !node.querySelector || !node.querySelector(跳过子选择器);
         if (仅文本) {
           const raw = String(node.textContent || '').trim();
           if (!raw) return;
+          if (是代码提示文本(raw)) { 跳过代码 = true; return; }
           结束旁白();
           解析文本行(raw, blocks, s);
           return;
@@ -2012,6 +2133,7 @@ export function 挂载沉浸() {
     结束旁白();
 
     if (!blocks.length) {
+      if (跳过代码) return floor;
       const wrap = 元素('div', 'im-narr-wrap');
       wrap.appendChild(元素('p', 'im-narr', String(textEl.textContent || '').trim() || '（空消息）'));
       floor.appendChild(wrap);

@@ -519,6 +519,76 @@ ok('清空头像后恢复文字「我」且移除 img',
 const imSetClose = 遍历(imRoot, (n) => n.className === 'im-set-x', [])[0];
 if (imSetClose) imSetClose.click();
 
+/* 自然小说体对白识别 + 过滤酒馆助手前端代码块（不漏出 mz-sb 源码） */
+const mes3 = makeEl('div');
+mes3.className = 'mes';
+mes3.setAttribute('mesid', '3');
+mes3.setAttribute('is_user', 'false');
+const mes3Text = makeEl('div');
+mes3Text.className = 'mes_text';
+const pDlg1 = makeEl('p');
+pDlg1.textContent = '“啊，抱歉。”莱欧斯说，眼神却没从背囊上移开，“你一个人下去？”';
+const pDlg2 = makeEl('p');
+pDlg2.textContent = '“他没买干粮。”齐尔查克用拇指朝莱欧斯那边比划了一下，声音干巴巴的，“别理他。”';
+const pDlg3 = makeEl('p');
+pDlg3.textContent = '玛露希尔深吸了一口气，压低声音冲着队长喊了一句：“莱欧斯！”';
+const pNarr1 = makeEl('p');
+pNarr1.textContent = '被称为莱欧斯的男人转过身，顺着半身人的视线看了过来。';
+const pNarr2 = makeEl('p');
+pNarr2.textContent = '大约是想起刚才那句“吃迷宫里的东西”可能已经传进了外人耳朵里。';
+const thWrap = makeEl('div');
+thWrap.className = 'TH-render';
+thWrap.classList.add('TH-render');
+const thPre = makeEl('pre');
+thPre.textContent = '显示前端代码块<body><div class="mz-sb"></div><script>function 扫(){}</script>';
+thWrap.appendChild(thPre);
+[pDlg1, pDlg2, pDlg3, pNarr1, pNarr2, thWrap].forEach((c) => mes3Text.appendChild(c));
+mes3Text.querySelector = (sel) => (sel && sel.includes('.TH-render') ? thWrap : null);
+mes3.appendChild(mes3Text);
+mes3.querySelector = (s) => (s === '.mes_text' ? mes3Text : null);
+
+const mes4 = makeEl('div');
+mes4.className = 'mes';
+mes4.setAttribute('mesid', '4');
+mes4.setAttribute('is_user', 'false');
+const mes4Text = makeEl('div');
+mes4Text.className = 'mes_text';
+const rawBtn = makeEl('div');
+rawBtn.textContent = '显示前端代码块<body>';
+const rawPre = makeEl('pre');
+rawPre.textContent = '<div class="mz-sb" data-sat="0"></div><script>function 扫(){}</script>';
+mes4Text.appendChild(rawBtn);
+mes4Text.appendChild(rawPre);
+mes4.appendChild(mes4Text);
+mes4.querySelector = (s) => (s === '.mes_text' ? mes4Text : null);
+
+chatBox.appendChild(mes3);
+chatBox.appendChild(mes4);
+chatBox.querySelectorAll = (s) => (s === '.mes' ? [mes1, mes2, mes3, mes4] : []);
+stat.人物 = {
+  ...stat.人物,
+  莱欧斯: { 身份: '战士', 好感: 20, 关系: '初遇', 同行: false },
+  齐尔查克: { 身份: '锁匠', 好感: 15, 关系: '初遇', 同行: false },
+  玛露希尔: { 身份: '法师', 好感: 10, 关系: '初遇', 同行: false },
+};
+im.刷新();
+const imNpcRows = 遍历(imStream, (n) => n.className === 'im-dlg is-npc', []);
+const imNpcSummary = imNpcRows.map((row) => ({
+  spk: 全文(遍历(row, (n) => n.className === 'im-spk-tag', [])[0]),
+  tx: 全文(遍历(row, (n) => n.className === 'im-bubble-npc', [])[0]),
+}));
+ok('自然小说体 3 句均准确匹配说话人且不丢半句',
+  imNpcSummary.some((x) => x.spk === '莱欧斯' && x.tx.includes('啊，抱歉') && x.tx.includes('你一个人下去')) &&
+  imNpcSummary.some((x) => x.spk === '齐尔查克' && x.tx.includes('他没买干粮') && x.tx.includes('别理他')) &&
+  imNpcSummary.some((x) => x.spk === '玛露希尔' && x.tx.includes('深吸了一口气') && x.tx.includes('莱欧斯！')),
+  imNpcSummary);
+ok('非对白旁白与内嵌引用不误挂 NPC 头像',
+  !imNpcSummary.some((x) => x.tx.includes('被称为莱欧斯的男人')) &&
+  !imNpcSummary.some((x) => x.tx.includes('吃迷宫里的东西')));
+const imStreamAll = 全文(imStream);
+ok('过滤 TH-render / pre / 显示前端代码块<body> / mz-sb 源码（含纯代码块楼层）',
+  !imStreamAll.includes('显示前端代码块') && !imStreamAll.includes('mz-sb') && !imStreamAll.includes('function 扫'));
+
 /* 返回原生模式时清理 data-dmk-mode 并恢复 */
 const 原生钮 = 遍历(imRoot, (n) => n.tagName === 'BUTTON' && 全文(n).trim() === '原生', [])[0];
 ok('顶栏存在原生切换按钮', !!原生钮);
