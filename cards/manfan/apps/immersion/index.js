@@ -172,14 +172,14 @@ const 布局样式 = `
   padding:14px 24px 12px;gap:10px;
 }
 .im-stage::before,.im-stage::after{
-  content:"";position:absolute;top:0;bottom:0;pointer-events:none;z-index:2;
+  content:"";position:absolute;top:0;bottom:0;pointer-events:none;z-index:1;
 }
 .im-stage::before{
-  left:0;width:80px;
+  left:0;width:64px;
   background:var(--im-geo-left) left top/100% 100% no-repeat;
 }
 .im-stage::after{
-  right:0;width:88px;
+  right:0;width:64px;
   background:var(--im-geo-right) right top/100% 100% no-repeat;
 }
 
@@ -189,7 +189,7 @@ const 布局样式 = `
   padding-bottom:9px;border-bottom:0;
 }
 .im-head::after{
-  content:"";position:absolute;left:-6px;right:-6px;bottom:0;height:1px;pointer-events:none;
+  content:"";position:absolute;left:-6px;right:-6px;bottom:0;height:1.5px;pointer-events:none;
   background:var(--im-geo-head);
 }
 /* 左栏顶部「星盘 × 营火炖锅」品牌徽章（PC 专属；手机端随左栏隐藏） */
