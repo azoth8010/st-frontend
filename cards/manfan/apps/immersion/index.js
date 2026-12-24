@@ -670,16 +670,19 @@ const 布局样式 = `
 
 /* ===== 设置弹窗 ===== */
 .im-set-scrim{
-  position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
-  padding:18px;background:rgba(6,10,14,.76);
+  position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:max(18px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px))
+          max(18px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
+  background:rgba(6,10,14,.76);
 }
 .im-set-card{
-  width:min(440px,100%);max-height:90dvh;overflow:auto;
+  position:relative;margin:auto;width:min(440px,100%);max-height:100%;overflow:auto;
   background:var(--im-surface-pop);color:var(--im-ivory);
   border:1px solid var(--im-outline);border-top:3px solid var(--im-crimson);
   box-shadow:0 24px 60px rgba(0,0,0,.62);
 }
-.im-set-hd{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--im-charcoal);border-bottom:1px solid var(--im-outline-var)}
+.im-set-hd{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--im-charcoal);border-bottom:1px solid var(--im-outline-var)}
 .im-set-hd b{font:800 14.5px var(--serif);letter-spacing:.12em}
 .im-set-x{width:34px;height:34px;border:1px solid var(--im-outline);background:transparent;color:var(--im-ivory);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .im-set-x svg{width:15px;height:15px;display:block}

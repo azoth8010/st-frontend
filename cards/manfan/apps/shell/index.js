@@ -128,17 +128,22 @@ const 样式 = `
 .dmk-body::-webkit-scrollbar-thumb{background:var(--crimson);border-radius:2px}
 .dmk-body::-webkit-scrollbar-track{background:transparent}
 
-/* ===== 设置覆盖层 ===== */
-.dmk-set{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147483645;
-  pointer-events:auto;
-  width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 48px);overflow:auto;
+/* ===== 设置覆盖层（独立全屏遮罩 + margin:auto 居中 + 粘性顶栏，避免移动端视口偏移裁掉 ×） ===== */
+.dmk-set-scrim{position:fixed;inset:0;z-index:2147483645;pointer-events:auto;
+  display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px))
+          max(16px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+  background:rgba(6,10,14,.58);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.dmk-set{position:relative;margin:auto;width:min(420px,100%);max-height:100%;overflow:auto;
   background:var(--slip);color:var(--ink);border-top:4px solid var(--crimson);
   box-shadow:var(--panel-shadow);display:none;flex-direction:column}
 .dmk-set.dmk-on{display:flex}
-.dmk-set-hd{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;
-  background:var(--ribbon);color:var(--ribbon-ink)}
+.dmk-set-hd{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px;background:var(--ribbon);color:var(--ribbon-ink)}
 .dmk-set-hd b{font:700 14.5px var(--serif);letter-spacing:.12em}
 .dmk-set-bd{padding:12px 16px 16px}
+.dmk-set .dmk-row{align-items:center;justify-content:space-between}
+.dmk-set .dmk-row .v{text-align:right}
 .dmk-switch{width:52px;height:30px;border-radius:15px;border:1px solid var(--hairline-strong);
   background:var(--tint);position:relative;cursor:pointer;flex:0 0 auto;padding:0;
   -webkit-tap-highlight-color:transparent}
@@ -149,7 +154,7 @@ const 样式 = `
 
 /* ===== 手机端（<760px）：无边框铺满 + 顶栏 5 导航 ===== */
 @media(max-width:759px){
-  .dmk-drawer{width:100vw;height:100vh;height:100dvh;max-height:none;inset:0;margin:0;
+  .dmk-drawer{width:auto;height:auto;max-height:none;inset:0;margin:0;
     transform:none;gap:8px;
     padding:max(10px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px))
             max(10px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
@@ -565,7 +570,12 @@ export function 挂载() {
   }
   gear.addEventListener('click', function () {
     if (设置层) { 关设置(); return; }
-    设置层 = 元素('div', 'dmk-set dmk-on');
+    设置层 = 元素('div', 'dmk-set-scrim');
+    设置层.addEventListener('click', function (e) { if (e.target === 设置层) 关设置(); });
+    const card = 元素('div', 'dmk-set dmk-on');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-label', '设置');
     const hd = 元素('div', 'dmk-set-hd');
     hd.appendChild(元素('b', null, '设置'));
     const back = 元素('button', 'dmk-ico');
@@ -617,8 +627,9 @@ export function 挂载() {
     行数.appendChild(元素('span', 'v', 'MVU stat_data（只读）'));
     bd.appendChild(行数);
 
-    设置层.appendChild(hd);
-    设置层.appendChild(bd);
+    card.appendChild(hd);
+    card.appendChild(bd);
+    设置层.appendChild(card);
     root.appendChild(设置层);
   });
 

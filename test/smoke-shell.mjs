@@ -197,6 +197,11 @@ ok('令牌与 04-Toolkit/前端平台/tokens.css 一致', 仓库侧令牌.includ
 ok('遮罩默认 pointer-events:none', 规则('.dmk-scrim').includes('pointer-events:none'));
 ok('遮罩默认 visibility:hidden', 规则('.dmk-scrim').includes('visibility:hidden'));
 ok('遮罩打开才 pointer-events:auto', 规则('.dmk-scrim.dmk-on').includes('pointer-events:auto'));
+ok('设置层改用独立 inset:0 遮罩且不用 top:50% 偏移居中',
+  规则('.dmk-set-scrim').includes('inset:0') &&
+  !规则('.dmk-set').includes('top:50%') &&
+  !规则('.dmk-set').includes('translate(-50%,-50%)') &&
+  规则('.dmk-set-hd').includes('position:sticky'));
 ok('抽屉默认 pointer-events:none', 规则('.dmk-drawer').includes('pointer-events:none'));
 ok('抽屉打开才 pointer-events:auto', 规则('.dmk-drawer.dmk-on').includes('pointer-events:auto'));
 ok('根节点 pointer-events:none', 源码.includes('z-index:2147483640;pointer-events:none'));
@@ -349,6 +354,11 @@ ok('设置层有暗骰开关', !!开关);
 开关.click();
 ok('开关可切换 aria-pressed', 开关.getAttribute('aria-pressed') === 'false');
 
+const 设置遮罩 = 遍历(root, (n) => /(?:^|\s)dmk-set-scrim(?:\s|$)/.test(String(n.className)), []);
+ok('设置层带独立遮罩且点击空白可关闭', 设置遮罩.length === 1);
+if (设置遮罩[0]) 设置遮罩[0].click();
+ok('点击设置遮罩后关闭设置层', 遍历(root, (n) => /(?:^|\s)dmk-set(?:\s|$)/.test(String(n.className)), []).length === 0);
+gear.click();
 const 关闭钮 = 遍历(root, (n) => n.className === 'dmk-close', [])[0];
 关闭钮.click();
 ok('关闭后收起面板', !drawer.classList.contains('dmk-on'));
