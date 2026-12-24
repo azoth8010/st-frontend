@@ -655,7 +655,7 @@ ok('销毁沉浸模式后解绑全部消息事件',
   (模拟ST事件.generation_ended || []).length === 沉浸前事件计数.generation_ended &&
   (模拟ST事件.stream_token_received || []).length === 沉浸前事件计数.stream_token_received);
 
-/* B1：沉浸模式内嵌 Shadow DOM 向导挂载、主题同步与销毁 */
+/* B1：沉浸模式内嵌 Shadow DOM 向导挂载、主题同步、预置 initvar 与销毁 */
 {
   const 原getVars = globalThis.getVariables;
   const 原qsa = chatBox.querySelectorAll;
@@ -670,7 +670,8 @@ ok('销毁沉浸模式后解绑全部消息事件',
   mes0Text.appendChild(mfSetup);
   mes0.appendChild(mes0Text);
   mes0.querySelector = (s) => (s === '.mes_text' ? mes0Text : (s === '#mf-setup' ? mfSetup : null));
-  globalThis.getVariables = () => ({});
+  /* 模拟真机：stat_data 已自动初始化，但尚未发建档消息 */
+  globalThis.getVariables = (opt) => (opt && opt.type === 'chat' ? {} : { stat_data: stat });
   chatBox.querySelectorAll = () => [mes0];
   let 挂载选项 = null;
   let 收到主题 = [];
@@ -688,14 +689,37 @@ ok('销毁沉浸模式后解绑全部消息事件',
   const im2 = imMod.挂载沉浸();
   im2.显示();
   im2.切换页面('剧情');
-  ok('未建档且存在向导入口时在沉浸模式内嵌挂载（影子根+内嵌）',
+  ok('即使 stat_data 已预填，仅 #0 未发建档消息仍挂载 B1 内嵌向导',
     !!挂载选项 && 挂载选项.opt.影子根 === true && 挂载选项.opt.内嵌 === true);
   const im2Root = doc.getElementById('dmk-immersion');
+  ok('已移除顶部场景横幅且保留放大图标按钮',
+    !!im2Root &&
+    遍历(im2Root, (n) => String(n.className).includes('im-scene-banner'), []).length === 0 &&
+    遍历(im2Root, (n) => String(n.className).includes('im-bg-view'), []).length === 1);
+  const bgWrap2 = im2Root ? 遍历(im2Root, (n) => String(n.className).includes('im-backdrop'), [])[0] : null;
+  ok('B2 场景亮度标记为 dark', !!bgWrap2 && bgWrap2.getAttribute('data-bg-tone') === 'dark');
+  const bgBtn2 = im2Root ? 遍历(im2Root, (n) => String(n.className).includes('im-bg-view'), [])[0] : null;
+  if (bgBtn2) bgBtn2.click();
+  const bgLb = im2Root ? 遍历(im2Root, (n) => String(n.className).includes('dmk-lightbox'), [])[0] : null;
+  const bgLbImg = bgLb ? 遍历(bgLb, (n) => n.tagName === 'IMG', [])[0] : null;
+  ok('点击放大图标打开场景全图灯箱', !!bgLb && !!bgLbImg && String(bgLbImg.src).includes('bg-b2.webp'));
   const 主题钮 = im2Root ? 遍历(im2Root, (n) => n.className === 'im-theme-head', [])[0] : null;
   if (主题钮) 主题钮.click();
   ok('沉浸模式切主题会同步通知内嵌向导', 收到主题.length >= 1);
   im2.销毁();
   ok('销毁沉浸模式会一并销毁内嵌向导', 销毁次数 === 1);
+
+  /* 已发建档消息且仅 #0：不显示查看原生提示 */
+  globalThis.getVariables = (opt) => (opt && opt.type === 'chat' ? { 迷宫饭_已发建档消息: 1 } : { stat_data: stat });
+  const im3 = imMod.挂载沉浸();
+  im3.显示();
+  im3.切换页面('剧情');
+  const im3Root = doc.getElementById('dmk-immersion');
+  const im3Text = im3Root ? 全文(im3Root) : '';
+  ok('已发建档消息等待首楼时不再提示查看首楼（原生）',
+    im3Text.includes('建档已完成') && !im3Text.includes('查看首楼（原生）'));
+  im3.销毁();
+
   delete win.__DMK_SETUP_LOADER__;
   chatBox.querySelectorAll = 原qsa;
   globalThis.getVariables = 原getVars;

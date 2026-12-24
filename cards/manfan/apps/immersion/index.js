@@ -31,6 +31,19 @@ const 每页楼数 = 20;
 const 全部页签 = ['剧情'].concat(主页表);
 
 // 10 张场景背景图（cloudflare-imgbed 直压 WebP，均已验证 HTTP 200）。
+// 实测均亮分组（2026-12-25）：暗图 23.5%–33.1%，亮图 47.7%–54.4%。
+const 场景亮度映射 = {
+  岛: 'bright',
+  B1: 'dark',
+  B2: 'dark',
+  B3: 'dark',
+  B4: 'dark',
+  B5: 'dark',
+  B6: 'dark',
+  黄金之乡: 'bright',
+  B7: 'dark',
+  B8: 'bright',
+};
 const 场景图目录 = 图床 + 'file/manfan/';
 export const 场景背景映射 = {
   岛: 场景图目录 + 'bg-island.webp',
@@ -69,7 +82,6 @@ const 图标SVG = {
   放大: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
   下角: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.25L6 7.75l3.5-3.5"/></svg>',
   徽章: '<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="27" stroke="var(--im-astro-stroke)" stroke-width="1" stroke-dasharray="3 4"/><circle cx="32" cy="32" r="21" stroke="currentColor" stroke-opacity=".28" stroke-width=".9"/><path d="M32 2v5M32 57v5M2 32h5M57 32h5" stroke="var(--im-gold)" stroke-opacity=".85" stroke-width="1.2" stroke-linecap="round"/><path d="M32 10l1.4 3.2L36.6 14.6l-3.2 1.4L32 19.2l-1.4-3.2-3.2-1.4 3.2-1.4L32 10z" fill="var(--im-gold)" opacity=".92"/><path d="M27 25c0-1.9 1.6-2 1.6-3.8M36.5 24.5c0-1.7 1.4-1.8 1.4-3.4" stroke="currentColor" stroke-opacity=".55" stroke-width="1.15" stroke-linecap="round"/><path d="M18 30h28M21 30h22v7a11 11 0 0 1-22 0v-7z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15.5 30h4M44.5 30h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M24 50l16-4.5M24 45.5L40 50" stroke="currentColor" stroke-opacity=".68" stroke-width="1.35" stroke-linecap="round"/><path d="M32 41.5c1.8 2 2.4 3.2 2.4 4.2a2.4 2.4 0 0 1-4.8 0c0-1 .6-2.2 2.4-4.2z" fill="var(--im-orange)" opacity=".92"/></svg>',
-  横幅画: '<svg viewBox="0 0 840 84" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true"><path d="M0 84 L75 20 L135 84 M175 84 L235 10 L305 84 M540 84 L610 14 L680 84 M720 84 L790 28 L840 84" stroke="var(--im-banner-stroke)" stroke-width="1.2" fill="var(--im-paper-echo)"/><path d="M350 84 L370 62 L450 62 L470 84" stroke="var(--im-gold)" stroke-opacity=".52" stroke-width="1.2"/><circle cx="420" cy="34" r="24" stroke="var(--im-astro-stroke)" stroke-width=".9" stroke-dasharray="3 3"/><path d="M8 16V7h9M823 7h9v9M8 68v9h9M823 77h9v-9" stroke="var(--im-gold)" stroke-opacity=".7" stroke-width="1"/></svg>',
   全局星盘: '<svg viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true"><defs><filter id="imWoodGrain" x="0%" y="0%" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".78" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter></defs><rect width="1280" height="800" filter="url(#imWoodGrain)" opacity=".032"/><circle cx="968" cy="248" r="260" stroke="var(--im-astro-stroke)" stroke-width=".9" stroke-dasharray="4 7"/><circle cx="968" cy="248" r="190" stroke="var(--im-astro-gold)" stroke-width=".8"/><circle cx="290" cy="640" r="320" stroke="var(--im-astro-stroke)" stroke-width=".8" stroke-dasharray="2 6"/><line x1="974" y1="0" x2="948" y2="800" stroke="var(--im-astro-stroke)" stroke-width=".8"/><line x1="112" y1="0" x2="1080" y2="800" stroke="var(--im-astro-gold)" stroke-width=".7"/><path d="M948 248h40M968 228v40" stroke="var(--im-gold)" stroke-opacity=".38" stroke-width="1"/><path d="M936 530h26M949 517v26" stroke="var(--im-astro-stroke)" stroke-width=".9"/></svg>',
   斜线分隔1: '<svg viewBox="0 0 308 12" fill="none" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="8.5" x2="308" y2="2.5" stroke="var(--im-outline)" stroke-width=".9"/><path d="M148 5.5h12M154 1v9" stroke="var(--im-gold)" stroke-opacity=".7" stroke-width="1"/></svg>',
   斜线分隔2: '<svg viewBox="0 0 308 12" fill="none" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="3.5" x2="308" y2="8.5" stroke="var(--im-outline)" stroke-width=".9"/><circle cx="92" cy="5.2" r="2.2" stroke="var(--im-cyan)" stroke-opacity=".75" stroke-width=".9"/></svg>',
@@ -98,21 +110,36 @@ const 布局样式 = `
 #${根ID} *{box-sizing:border-box;min-width:0}
 #${根ID}[data-hidden="1"]{display:none}
 
-/* 全局静态星盘 SVG + 场景背景图（夜间通透清晰；日间柔化压暗防刺眼） */
+/* 全局静态星盘 SVG + 场景背景图（按图源亮度分组 + 日/夜自适应柔化） */
 .im-backdrop{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .im-backdrop img{
   position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
   transform:scale(1.03);opacity:.36;
 }
 .im-backdrop::after{
-  content:"";position:absolute;inset:0;pointer-events:none;background:transparent;
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse 75% 70% at 50% 45%,transparent 32%,rgba(12,18,24,.34) 100%);
+}
+.im-backdrop[data-bg-tone="bright"] img{
+  opacity:.24;
+  filter:brightness(.74) contrast(1.06) saturate(.88);
+}
+.im-backdrop[data-bg-tone="bright"]::after{
+  background:radial-gradient(ellipse 78% 72% at 50% 46%,rgba(12,18,24,.10) 20%,rgba(12,18,24,.46) 100%);
 }
 #${根ID}[data-theme="light"] .im-backdrop img{
-  opacity:.17;
-  filter:saturate(.52) contrast(.88) brightness(.96);
+  opacity:.32;
+  filter:saturate(.68) contrast(.94) brightness(1.18);
 }
 #${根ID}[data-theme="light"] .im-backdrop::after{
-  background:linear-gradient(180deg,rgba(230,229,225,.58) 0%,rgba(230,229,225,.42) 48%,rgba(222,221,216,.62) 100%);
+  background:linear-gradient(180deg,rgba(230,229,225,.30) 0%,rgba(230,229,225,.18) 46%,rgba(224,223,218,.34) 100%);
+}
+#${根ID}[data-theme="light"] .im-backdrop[data-bg-tone="bright"] img{
+  opacity:.26;
+  filter:saturate(.64) contrast(.90) brightness(1.02);
+}
+#${根ID}[data-theme="light"] .im-backdrop[data-bg-tone="bright"]::after{
+  background:linear-gradient(180deg,rgba(230,229,225,.38) 0%,rgba(230,229,225,.28) 48%,rgba(224,223,218,.42) 100%);
 }
 .im-backdrop-svg{position:absolute;inset:0;width:100%;height:100%}
 .im-backdrop-svg svg{width:100%;height:100%;display:block}
@@ -276,15 +303,18 @@ const 布局样式 = `
 
 /* 右上角：去矩形外框，改成漂浮天体图标 + 斜切飞白切换片 */
 .im-head-right{display:flex;align-items:center;gap:10px;flex:0 0 auto}
-.im-theme-head{
+.im-theme-head,.im-bg-view{
   width:32px;height:32px;flex:0 0 32px;border:0;
   background:transparent;color:var(--im-ivory-2);
   display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;
   transition:color 140ms ease,transform 200ms ease;
   -webkit-tap-highlight-color:transparent;
 }
-.im-theme-head svg{width:19px;height:19px;display:block}
+.im-theme-head svg,.im-bg-view svg{width:19px;height:19px;display:block}
+.im-bg-view svg{width:17px;height:17px}
 .im-theme-head:hover{color:var(--im-gold);transform:rotate(18deg) scale(1.08)}
+.im-bg-view:hover{color:var(--im-gold);transform:scale(1.08)}
+.im-bg-view.is-hide{display:none}
 .im-mode-sw{
   display:inline-flex;align-items:center;gap:6px;
   border:0;background:transparent;padding:0;
@@ -314,35 +344,9 @@ const 布局样式 = `
   -webkit-tap-highlight-color:transparent;
 }
 .im-m-exit:hover{border-color:var(--im-crimson);color:var(--im-crimson)}
-/* 手机端内嵌横幅底部的极简速览细条（PC 隐藏） */
+/* 手机端顶栏下方极简速览细条（PC 隐藏） */
 .im-m-vitals{display:none}
-
-/* 清晰未模糊的窄场景横幅 */
-.im-scene-banner{
-  position:relative;flex:0 0 auto;height:72px;width:100%;
-  border:1px solid var(--im-outline-var);background:var(--im-banner-bg);overflow:hidden;
-  display:flex;align-items:flex-end;justify-content:space-between;padding:8px 10px;
-  box-shadow:var(--im-card-shadow);
-  clip-path:polygon(0 1px,99.6% 0,100% 96%,.4% 100%);
-}
-.im-scene-banner .im-bn-art{position:absolute;inset:0;pointer-events:none}
-.im-scene-banner .im-bn-art svg,.im-scene-banner .im-bn-art img{width:100%;height:100%;object-fit:cover;display:block}
-.im-bn-tag{
-  position:relative;z-index:1;display:inline-flex;align-items:center;gap:8px;
-  padding:4px 10px;background:var(--im-surface-dlg);border:1px solid var(--im-outline-var);
-  font:600 12px/1.1 var(--serif);color:var(--im-banner-ink);letter-spacing:.05em;
-}
-.im-bn-tag i{width:7px;height:7px;background:var(--im-cyan);transform:rotate(45deg);display:inline-block}
-.im-bn-btn{
-  position:relative;z-index:1;display:inline-flex;align-items:center;gap:5px;
-  padding:4px 10px;background:var(--im-surface-dlg);border:1px solid var(--im-outline-var);
-  color:var(--im-gold);font:600 11.5px/1.1 var(--sans);cursor:pointer;
-}
-.im-bn-btn svg{width:13px;height:13px;display:block}
-.im-bn-btn:hover{border-color:var(--im-gold)}
-
-/* 换层瞬间高亮提示 */
-.im-scene-banner.is-flash{border-color:var(--im-crimson);box-shadow:inset 0 0 0 1px rgba(214,40,90,.45)}
+.im-m-vitals.is-hide{display:none !important}
 
 /* ===== 故事流（去 #1/#2 标签，还原杂志叙事质感） ===== */
 .im-stream-wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
@@ -573,7 +577,7 @@ const 布局样式 = `
 }
 .im-page-host::-webkit-scrollbar{width:4px}
 .im-page-host::-webkit-scrollbar-thumb{background:rgba(214,40,90,.6)}
-.im-page-host.is-hide,.im-stream-wrap.is-hide,.im-composer.is-hide,.im-scene-banner.is-hide{display:none}
+.im-page-host.is-hide,.im-stream-wrap.is-hide,.im-composer.is-hide{display:none}
 /* 顶栏已显示日期时间，中栏档案卡去掉重复时间戳避免裁切 */
 .im-page-host .dmk-pl-id .dmk-rh small{display:none}
 /* 窄中栏下玩家页改舒展两栏、料理页单栏/宽格，杜绝竖拆字与挤压换行 */
@@ -892,18 +896,10 @@ const 布局样式 = `
   .im-theme-head,.im-mode-sw{display:none}
   .im-m-exit{display:inline-flex}
 
-  /* 场景横幅保留完整画幅占比，底部轻叠一条极细速览条，右上仅留图标放大键 */
-  .im-scene-banner{
-    height:62px;padding:0;flex-direction:column;justify-content:space-between;align-items:stretch;
-  }
-  .im-bn-tag{display:none}
-  .im-bn-btn{
-    align-self:flex-end;margin:6px 6px 0 0;padding:4px;border-color:var(--im-outline-var);
-  }
-  .im-bn-btn span{display:none}
+  /* 手机端保留极简速览细条，紧贴顶栏下方 */
   .im-m-vitals{
-    position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:6px;
-    padding:4px 8px;background:var(--im-surface-dlg);border-top:1px solid var(--im-outline-var);
+    position:relative;z-index:2;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:6px;
+    padding:5px 10px;background:var(--im-surface-dlg);border:1px solid var(--im-outline-var);
     font:600 11px/1 var(--mono);color:var(--im-ivory);
   }
   .im-mv-nums{
@@ -1058,10 +1054,14 @@ function 深度徽章字(深度) {
   return 'B' + String(深度);
 }
 
-function 提取背景URL(世界) {
-  if (!世界) return '';
-  const 键 = 世界.深度 === '黄金之乡' ? '黄金之乡' : (世界.深度 && 世界.深度 !== '无' ? 'B' + 世界.深度 : (世界.位置 && 世界.位置.大区域) || '');
-  return 场景背景映射[键] || '';
+function 提取背景信息(世界) {
+  if (!世界) return { key: '', url: '', tone: 'dark' };
+  const key = 世界.深度 === '黄金之乡' ? '黄金之乡' : (世界.深度 && 世界.深度 !== '无' ? 'B' + 世界.深度 : (世界.位置 && 世界.位置.大区域) || '');
+  return {
+    key,
+    url: 场景背景映射[key] || '',
+    tone: 场景亮度映射[key] || 'dark',
+  };
 }
 
 const 对白正则 = /^([^\s:：「『“"（）()]{1,10})\s*[：:]\s*([「『“"][\s\S]+[」』”"])$/;
@@ -1273,7 +1273,6 @@ export function 挂载沉浸() {
   let 已销毁 = false;
   let 原bodyOverflow = '';
   let 已锁滚动 = false;
-  let 横幅计时 = 0;
   let 当前向导 = null;
   let 向导包装 = null;
   let 向导轮询计时 = 0;
@@ -1427,6 +1426,21 @@ export function 挂载沉浸() {
   mExitBtn.setAttribute('aria-label', '退出沉浸模式，返回原生酒馆');
   mExitBtn.addEventListener('click', 切到原生模式);
 
+  const bgViewBtn = 元素('button', 'im-bg-view is-hide');
+  bgViewBtn.type = 'button';
+  bgViewBtn.title = '查看场景全图';
+  bgViewBtn.setAttribute('aria-label', '查看场景全图');
+  bgViewBtn.appendChild(静态图标(doc, '放大'));
+  bgViewBtn.addEventListener('click', function () {
+    const w = 交互.读().世界 || {};
+    const info = 提取背景信息(w);
+    if (!info.url) { 交互.轻提示('当前层暂无场景全图。'); return; }
+    const 层字 = 深度名[w.深度] || (w.深度 && w.深度 !== '无' ? '第' + w.深度 + '层' : '地面');
+    const area = (w.位置 && (w.位置.小地点 || w.位置.小区域)) || '';
+    灯箱.开灯箱(层字 + (area ? ' · ' + area : ''), { url: info.url });
+  });
+
+  headRight.appendChild(bgViewBtn);
   headRight.appendChild(themeBtn);
   headRight.appendChild(modeSw);
   headRight.appendChild(mExitBtn);
@@ -1434,35 +1448,9 @@ export function 挂载沉浸() {
   head.appendChild(headRight);
   stage.appendChild(head);
 
-  /* 清晰窄场景横幅（手机端底部内嵌极简速览细条） */
-  const sceneBanner = 元素('div', 'im-scene-banner');
-  const bnArt = 元素('div', 'im-bn-art');
-  bnArt.appendChild(静态图标(doc, '横幅画'));
-  const bnImg = 元素('img');
-  bnImg.alt = '';
-  bnImg.style.display = 'none';
-  bnImg.addEventListener('error', function () { bnImg.style.display = 'none'; });
-  bnArt.appendChild(bnImg);
-  const bnTag = 元素('div', 'im-bn-tag');
-  bnTag.appendChild(元素('i'));
-  const bnTagText = 元素('span', null, '场景横幅');
-  bnTag.appendChild(bnTagText);
-  const bnBtn = 元素('button', 'im-bn-btn');
-  bnBtn.type = 'button';
-  bnBtn.setAttribute('aria-label', '查看场景大图');
-  bnBtn.appendChild(静态图标(doc, '放大'));
-  bnBtn.appendChild(元素('span', null, '点击查看大图'));
-  bnBtn.addEventListener('click', function () {
-    const bgUrl = 提取背景URL(交互.读().世界);
-    if (!bgUrl) { 交互.轻提示('当前层场景原图尚未上传，后续接入即显示。'); return; }
-    交互.轻提示('场景大图已就绪。');
-  });
+  /* 手机端极简速览细条（PC 隐藏；替代原场景横幅底栏） */
   const mVitals = 元素('div', 'im-m-vitals');
-  sceneBanner.appendChild(bnArt);
-  sceneBanner.appendChild(bnTag);
-  sceneBanner.appendChild(bnBtn);
-  sceneBanner.appendChild(mVitals);
-  stage.appendChild(sceneBanner);
+  stage.appendChild(mVitals);
 
   /* 剧情流 */
   const streamWrap = 元素('div', 'im-stream-wrap');
@@ -1877,7 +1865,7 @@ export function 挂载沉浸() {
     存记忆页(win, 页名);
     刷导航高亮();
     const 是剧情 = 页名 === '剧情';
-    sceneBanner.classList.toggle('is-hide', !是剧情);
+    mVitals.classList.toggle('is-hide', !是剧情);
     streamWrap.classList.toggle('is-hide', !是剧情);
     composer.classList.toggle('is-hide', !是剧情);
     pageHost.classList.toggle('is-hide', 是剧情);
@@ -1923,27 +1911,17 @@ export function 挂载沉浸() {
       clockEl.textContent = 格式化时刻(w.时刻) + (w.天气 ? ' · ' + w.天气 : '');
     }
 
-    const 层字 = 深度名[w.深度] || (w.深度 && w.深度 !== '无' ? '第' + w.深度 + '层' : '地面');
-    const area = (w.位置 && (w.位置.小地点 || w.位置.小区域)) || '';
-    bnTagText.textContent = 层字 + (area ? ' · ' + area : '') + ' · 场景横幅';
-
-    const bgUrl = 提取背景URL(w);
-    if (bgUrl) {
-      if (bgImg.src !== bgUrl) bgImg.src = bgUrl;
+    const bgInfo = 提取背景信息(w);
+    backdrop.setAttribute('data-bg-tone', bgInfo.tone);
+    bgViewBtn.classList.toggle('is-hide', !bgInfo.url);
+    if (bgInfo.url) {
+      if (bgImg.src !== bgInfo.url) bgImg.src = bgInfo.url;
       bgImg.style.display = 'block';
-      if (bnImg.src !== bgUrl) bnImg.src = bgUrl;
-      bnImg.style.display = 'block';
     } else {
       bgImg.style.display = 'none';
-      bnImg.style.display = 'none';
     }
 
     const posKey = String(w.深度) + '|' + String((w.位置 && w.位置.小区域) || '');
-    if (状态.上次位置键 && 状态.上次位置键 !== posKey) {
-      sceneBanner.classList.add('is-flash');
-      clearTimeout(横幅计时);
-      横幅计时 = setTimeout(function () { sceneBanner.classList.remove('is-flash'); }, 3000);
-    }
     状态.上次位置键 = posKey;
   }
 
@@ -2479,9 +2457,22 @@ export function 挂载沉浸() {
     }
   }
 
+  function 读已发建档() {
+    try {
+      const fn = typeof getVariables === 'function' ? getVariables : win.getVariables;
+      if (typeof fn !== 'function') return false;
+      const v = fn({ type: 'chat' }) || {};
+      return !!v['迷宫饭_已发建档消息'];
+    } catch (e) {
+      return false;
+    }
+  }
+
   function 渲染空态向导卡(s, allMes) {
     const 仅首楼 = allMes.length === 1 && 是向导首楼(allMes[0]);
-    if (!s || !s.就绪 || 向导已结束) {
+    const 已发建档 = 读已发建档();
+    const 需要建档 = !已发建档 && (仅首楼 || allMes.length === 0 || !s || !s.就绪);
+    if (需要建档 || 向导已结束) {
       const embedded = 挂载内嵌向导();
       if (embedded) return embedded;
 
@@ -2515,12 +2506,8 @@ export function 挂载沉浸() {
       return card;
     }
     const card = 元素('div', 'im-empty-story');
-    card.appendChild(元素('b', null, '建档已就绪'));
-    card.appendChild(元素('p', null, '可以直接在下方输入框发出第一条行动，故事会在这里展开；也可以切回原生查看首楼记录。'));
-    const btn = 元素('button', 'im-empty-act is-ghost', '查看首楼（原生）');
-    btn.type = 'button';
-    btn.addEventListener('click', 切到原生模式);
-    card.appendChild(btn);
+    card.appendChild(元素('b', null, '建档已完成'));
+    card.appendChild(元素('p', null, '正在等待第一段剧情，也可以直接在下方输入框发出行动。'));
     return card;
   }
 
@@ -2630,7 +2617,7 @@ export function 挂载沉浸() {
     渲染顶栏(s);
     渲染右栏(s);
     const 是剧情 = 状态.页 === '剧情';
-    sceneBanner.classList.toggle('is-hide', !是剧情);
+    mVitals.classList.toggle('is-hide', !是剧情);
     streamWrap.classList.toggle('is-hide', !是剧情);
     composer.classList.toggle('is-hide', !是剧情);
     pageHost.classList.toggle('is-hide', 是剧情);
@@ -2800,10 +2787,11 @@ export function 挂载沉浸() {
 
   const 同步向导就绪 = function () {
     if (已销毁 || !状态.显示 || 已隐藏 || 当前向导) return;
-    const s = 交互.读();
-    if (s && s.就绪 && !向导已结束) return;
+    const allMes = 读楼层列表();
+    if (allMes.length > 1) return;
+    if (读已发建档() && !向导已结束) return;
     向导重试次数 = 0;
-    渲染故事流(s, true);
+    渲染故事流(交互.读(), true);
   };
   try { win.addEventListener('dmk-setup-ready', 同步向导就绪); } catch (e) {}
 
@@ -2830,7 +2818,6 @@ export function 挂载沉浸() {
       if (已销毁) return;
       已销毁 = true;
       解绑聊天观察();
-      clearTimeout(横幅计时);
       clearTimeout(切聊重试计时);
       clearTimeout(消息重试计时);
       try { 取消订阅(); } catch (e) {}

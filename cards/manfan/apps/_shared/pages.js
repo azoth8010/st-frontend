@@ -322,8 +322,9 @@ export function 创建灯箱控制器(opts) {
 
   function 开(名, it) {
     关();
-    const full = 菜原图地址(名);
-    const thumb = 菜缩略图地址(名);
+    const 直链 = (it && typeof it.url === 'string' && it.url) ? it.url : '';
+    const full = 直链 || 菜原图地址(名);
+    const thumb = 直链 ? '' : 菜缩略图地址(名);
     层 = 元素('div', 'dmk-lightbox');
     层.setAttribute('role', 'dialog');
     层.setAttribute('aria-modal', 'true');
