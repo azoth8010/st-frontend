@@ -4,7 +4,8 @@
 // 标定方法：连通域分析取陆块中心 + 行亮度/边缘检测取层带边界，再画叠加图目视复核。
 //
 // 底图走自建图床（Cloudflare imgbed），上传设「仅原名 + 转 webp」：
-//   world.webp 1448×1086 ｜ maze.webp 1280×1920（尺寸不变）
+//   world-s.webp 1158×869（398.19 KB）｜ maze-s.webp 1280×1920（889.47 KB）
+// 旧原图（world.webp 587.7 KB / maze.webp 1,077.0 KB）留在备用首位。
 // 仓库里的 assets/map/*.webp 是旧压缩版，留作备份，不再引用。
 // ============================================================
 
@@ -23,9 +24,10 @@ export function 取图地址(路径, 镜像 = 0) {
 
 export const 地图配置 = {
   世界: {
-    路径: 'file/manfan/world.webp',
+    路径: 'file/manfan/world-s.webp',
     备用: [
-      'file/manfan/world.png',   // 仅原名上传后若没转成 webp
+      'file/manfan/world.webp',    // 旧版高体积原图
+      'file/manfan/world.png',     // 仅原名上传后若没转成 webp
       'https://cloudflare-imgbed-6au.pages.dev/file/manfan/1794630897656_world.png', // 旧时间戳图，过渡用
     ],
     宽: 1448,
@@ -46,8 +48,9 @@ export const 地图配置 = {
   },
 
   迷宫: {
-    路径: 'file/manfan/maze.webp',
+    路径: 'file/manfan/maze-s.webp',
     备用: [
+      'file/manfan/maze.webp',     // 旧版高体积原图
       'file/manfan/maze.png',
       'https://cloudflare-imgbed-6au.pages.dev/file/manfan/1794630909064_maze.png',
     ],

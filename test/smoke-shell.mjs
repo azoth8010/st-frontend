@@ -264,7 +264,7 @@ ok('背包页不含灶台', !文包.includes('填进输入框'));
 /* 世界页（默认迷宫剖面） */
 tabs[2].click();
 const 图1 = 遍历(root, (n) => n.tagName === 'IMG', []);
-ok('世界页默认显示迷宫剖面 maze.webp', 图1.length === 1 && String(图1[0].src).includes('maze.webp'), 图1.map((x) => x.src));
+ok('世界页默认显示迷宫剖面 maze-s.webp', 图1.length === 1 && String(图1[0].src).includes('maze-s.webp'), 图1.map((x) => x.src));
 ok('迷宫剖面 9 段层带齐全', 遍历(root, (n) => String(n.className).includes('dmk-band'), []).length === 9);
 const 文世 = 全文(bodyEl);
 ok('世界页文案使用世界地图', 文世.includes('世界') && !文世.includes('世界舆图'));
@@ -286,7 +286,7 @@ ok('点击 1:1 后复位 100%', 地图内.style.width === '100%');
 const 世界切 = 遍历(root, (n) => n.className === 'dmk-sub' && n.textContent === '世界', [])[0];
 世界切.click();
 const 图2 = 遍历(root, (n) => n.tagName === 'IMG', []);
-ok('切换后显示世界地图 world.webp', 图2.length === 1 && String(图2[0].src).includes('world.webp'));
+ok('切换后显示世界地图 world-s.webp', 图2.length === 1 && String(图2[0].src).includes('world-s.webp'));
 ok('切换地图视图后缩放自动复位', 遍历(root, (n) => n.className === 'dmk-zoom-lvl', [])[0].textContent === '100%');
 const 节点 = 遍历(root, (n) => String(n.className).includes('dmk-node'), []);
 ok('世界图 8 个可点节点', 节点.length === 8);
@@ -635,6 +635,15 @@ ok('顶栏存在原生切换按钮', !!原生钮);
 原生钮.click();
 ok('切回原生模式后移除 data-dmk-mode 且保存 native', !body.getAttribute('data-dmk-mode') && win.localStorage.getItem('dmk:mode') === 'native');
 
+/* 10 张场景背景映射完整性 */
+const 应有场景 = {
+  岛: 'bg-island.webp', B1: 'bg-b1.webp', B2: 'bg-b2.webp', B3: 'bg-b3.webp',
+  B4: 'bg-b4.webp', B5: 'bg-b5.webp', B6: 'bg-b6.webp', 黄金之乡: 'bg-golden.webp',
+  B7: 'bg-b7.webp', B8: 'bg-b8.webp',
+};
+ok('场景背景映射包含全部 10 个键与 bg-*.webp 地址',
+  Object.keys(应有场景).every((k) => String((imMod.场景背景映射 || {})[k] || '').endsWith('/file/manfan/' + 应有场景[k])));
+
 /* 销毁清理 */
 im.销毁();
 ok('销毁沉浸模式后移除节点并清单例', !doc.getElementById('dmk-immersion') && !win.__DMK_IMMERSION__);
@@ -645,6 +654,52 @@ ok('销毁沉浸模式后解绑全部消息事件',
   (模拟ST事件.user_message_rendered || []).length === 沉浸前事件计数.user_message_rendered &&
   (模拟ST事件.generation_ended || []).length === 沉浸前事件计数.generation_ended &&
   (模拟ST事件.stream_token_received || []).length === 沉浸前事件计数.stream_token_received);
+
+/* B1：沉浸模式内嵌 Shadow DOM 向导挂载、主题同步与销毁 */
+{
+  const 原getVars = globalThis.getVariables;
+  const 原qsa = chatBox.querySelectorAll;
+  const mes0 = makeEl('div');
+  mes0.className = 'mes';
+  mes0.setAttribute('mesid', '0');
+  mes0.setAttribute('is_user', 'false');
+  const mes0Text = makeEl('div');
+  mes0Text.className = 'mes_text';
+  const mfSetup = makeEl('div');
+  mfSetup.id = 'mf-setup';
+  mes0Text.appendChild(mfSetup);
+  mes0.appendChild(mes0Text);
+  mes0.querySelector = (s) => (s === '.mes_text' ? mes0Text : (s === '#mf-setup' ? mfSetup : null));
+  globalThis.getVariables = () => ({});
+  chatBox.querySelectorAll = () => [mes0];
+  let 挂载选项 = null;
+  let 收到主题 = [];
+  let 销毁次数 = 0;
+  win.__DMK_SETUP_LOADER__ = {
+    版本: 'test',
+    挂载(el, opt) {
+      挂载选项 = { el, opt };
+      return {
+        设定主题(t) { 收到主题.push(t); },
+        销毁() { 销毁次数 += 1; },
+      };
+    },
+  };
+  const im2 = imMod.挂载沉浸();
+  im2.显示();
+  im2.切换页面('剧情');
+  ok('未建档且存在向导入口时在沉浸模式内嵌挂载（影子根+内嵌）',
+    !!挂载选项 && 挂载选项.opt.影子根 === true && 挂载选项.opt.内嵌 === true);
+  const im2Root = doc.getElementById('dmk-immersion');
+  const 主题钮 = im2Root ? 遍历(im2Root, (n) => n.className === 'im-theme-head', [])[0] : null;
+  if (主题钮) 主题钮.click();
+  ok('沉浸模式切主题会同步通知内嵌向导', 收到主题.length >= 1);
+  im2.销毁();
+  ok('销毁沉浸模式会一并销毁内嵌向导', 销毁次数 === 1);
+  delete win.__DMK_SETUP_LOADER__;
+  chatBox.querySelectorAll = 原qsa;
+  globalThis.getVariables = 原getVars;
+}
 
 console.log('[冒险面板外壳] 通过 ' + 通过 + ' 项，失败 ' + 失败.length + ' 项');
 if (失败.length) {

@@ -14,7 +14,7 @@
 
 import { 深度名, 格式化时刻 } from '../../adapter.js';
 import * as 交互 from '../_shared/interaction.js';
-import { 头像地址, 角色slug, 菜原图地址, 菜缩略图地址 } from '../../map-config.js';
+import { 图床, 头像地址, 角色slug, 菜原图地址, 菜缩略图地址 } from '../../map-config.js';
 import { 骰子已开, 设骰子开关, 读池, 掷一轮, 订阅骰池 } from '../../dice.js';
 import { 触发扎营, 打开D100快掷, 销毁快掷弹窗, 构建暗骰池预览块, 挂载宿主快捷入口 } from '../_shared/quick-actions.js';
 import { 主页表, 页面样式, 创建页面渲染器, 创建灯箱控制器 } from '../_shared/pages.js';
@@ -30,8 +30,20 @@ const 沉浸页键 = 'dmk:immersion:page';
 const 每页楼数 = 20;
 const 全部页签 = ['剧情'].concat(主页表);
 
-// 预留：后续 10 张 bg-<slug>.webp 上传后挂入此表。
-export const 场景背景映射 = {};
+// 10 张场景背景图（cloudflare-imgbed 直压 WebP，均已验证 HTTP 200）。
+const 场景图目录 = 图床 + 'file/manfan/';
+export const 场景背景映射 = {
+  岛: 场景图目录 + 'bg-island.webp',
+  B1: 场景图目录 + 'bg-b1.webp',
+  B2: 场景图目录 + 'bg-b2.webp',
+  B3: 场景图目录 + 'bg-b3.webp',
+  B4: 场景图目录 + 'bg-b4.webp',
+  B5: 场景图目录 + 'bg-b5.webp',
+  B6: 场景图目录 + 'bg-b6.webp',
+  黄金之乡: 场景图目录 + 'bg-golden.webp',
+  B7: 场景图目录 + 'bg-b7.webp',
+  B8: 场景图目录 + 'bg-b8.webp',
+};
 
 const 罪色表 = {
   傲慢: { 色: '#8e67c9', 字: '慢' },
@@ -86,11 +98,21 @@ const 布局样式 = `
 #${根ID} *{box-sizing:border-box;min-width:0}
 #${根ID}[data-hidden="1"]{display:none}
 
-/* 全局静态星盘 SVG + 可选模糊背景图 */
+/* 全局静态星盘 SVG + 场景背景图（夜间通透清晰；日间柔化压暗防刺眼） */
 .im-backdrop{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .im-backdrop img{
   position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
-  filter:blur(8px) scale(1.06);opacity:.36;
+  transform:scale(1.03);opacity:.36;
+}
+.im-backdrop::after{
+  content:"";position:absolute;inset:0;pointer-events:none;background:transparent;
+}
+#${根ID}[data-theme="light"] .im-backdrop img{
+  opacity:.17;
+  filter:saturate(.52) contrast(.88) brightness(.96);
+}
+#${根ID}[data-theme="light"] .im-backdrop::after{
+  background:linear-gradient(180deg,rgba(230,229,225,.58) 0%,rgba(230,229,225,.42) 48%,rgba(222,221,216,.62) 100%);
 }
 .im-backdrop-svg{position:absolute;inset:0;width:100%;height:100%}
 .im-backdrop-svg svg{width:100%;height:100%;display:block}
@@ -503,10 +525,37 @@ const 布局样式 = `
 .im-codex-cue{font:600 11.5px/1 var(--sans);color:var(--im-gold);white-space:nowrap}
 
 .im-empty-story{
-  margin:14vh auto 0;max-width:480px;padding:22px 26px;text-align:center;
-  border:1px dashed var(--im-outline);background:var(--im-surface-dlg);
-  font:500 14.5px/1.8 var(--serif);color:var(--im-ivory-2);
+  margin:10vh auto 0;max-width:480px;padding:22px 26px;text-align:center;
+  border:1px solid var(--im-outline);border-top:3px solid var(--im-crimson);
+  background:var(--im-surface-dlg);box-shadow:var(--im-card-shadow);
+  font:500 14px/1.75 var(--serif);color:var(--im-ivory-2);
+  display:flex;flex-direction:column;align-items:center;gap:12px;
 }
+.im-empty-story b{font:800 16px/1.3 var(--display);color:var(--im-ivory);letter-spacing:.06em}
+.im-empty-story p{margin:0;color:var(--im-ivory-2)}
+.im-empty-act{
+  border:0;padding:8px 18px;cursor:pointer;
+  background:var(--im-crimson);color:#fff8f5;
+  font:700 13px/1 var(--sans);letter-spacing:.06em;
+  clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);
+  transition:filter 120ms ease,transform 120ms ease;
+}
+.im-empty-act.is-ghost{
+  background:transparent;color:var(--im-ivory);
+  border:1px solid var(--im-outline);clip-path:none;
+}
+.im-empty-act:hover{filter:brightness(1.08);transform:translateY(-1px)}
+
+.im-wizard-wrap{
+  width:100%;max-width:820px;margin:6px auto 16px;
+  display:flex;flex-direction:column;gap:8px;
+}
+.im-wizard-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:4px 2px;font:600 12.5px/1.3 var(--sans);color:var(--im-muted);
+}
+.im-wizard-bar b{color:var(--im-ivory);font-family:var(--display);letter-spacing:.08em;font-size:13px}
+.im-wizard-host{width:100%;min-height:120px}
 
 .im-jump-bottom{
   position:absolute;right:14px;bottom:10px;z-index:4;
@@ -1225,6 +1274,11 @@ export function 挂载沉浸() {
   let 原bodyOverflow = '';
   let 已锁滚动 = false;
   let 横幅计时 = 0;
+  let 当前向导 = null;
+  let 向导包装 = null;
+  let 向导轮询计时 = 0;
+  let 向导重试次数 = 0;
+  let 向导已结束 = false;
   let 聊天观察器 = null;
   let 刷流计时 = 0;
   let 刷流RAF = 0;
@@ -1326,6 +1380,9 @@ export function 挂载沉浸() {
       moreThemeBtn.appendChild(静态图标(doc, 状态.主题 === 'light' ? '夜' : '日'));
       moreThemeLbl.textContent = 状态.主题 === 'light' ? '切到夜间' : '切到日间';
       moreThemeBtn.appendChild(moreThemeLbl);
+    }
+    if (当前向导 && typeof 当前向导.设定主题 === 'function') {
+      try { 当前向导.设定主题(状态.主题); } catch (e) {}
     }
     if (通知) {
       try { win.localStorage.setItem(主题键, 状态.主题); } catch (e) {}
@@ -2256,6 +2313,8 @@ export function 挂载沉浸() {
     const floor = 元素('article', 'im-floor' + (isUser ? ' is-user' : ''));
     const textEl = mesEl.querySelector ? (mesEl.querySelector('.mes_text') || mesEl) : mesEl;
 
+    if (!isUser && 是向导首楼(mesEl)) return floor;
+
     if (isUser) {
       floor.appendChild(创建玩家对白(String(textEl.textContent || '').trim() || '（空消息）'));
       return floor;
@@ -2330,7 +2389,7 @@ export function 挂载沉浸() {
     结束旁白();
 
     if (!blocks.length) {
-      if (跳过代码) return floor;
+      if (跳过代码 || 是向导首楼(mesEl)) return floor;
       const wrap = 元素('div', 'im-narr-wrap');
       wrap.appendChild(元素('p', 'im-narr', String(textEl.textContent || '').trim() || '（空消息）'));
       floor.appendChild(wrap);
@@ -2346,11 +2405,132 @@ export function 挂载沉浸() {
     return Array.prototype.slice.call(chat.querySelectorAll('.mes'));
   }
 
+  function 是向导首楼(mesEl) {
+    if (!mesEl) return false;
+    try {
+      if (mesEl.querySelector && mesEl.querySelector('#mf-setup')) return true;
+      const mesid = mesEl.getAttribute ? mesEl.getAttribute('mesid') : null;
+      const text = String(mesEl.textContent || '');
+      if (text.includes('【开局向导】')) return true;
+      if ((mesid === '0' || mesid === 0) && text.includes('冒险者登记')) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function 清理内嵌向导() {
+    clearTimeout(向导轮询计时);
+    向导轮询计时 = 0;
+    向导重试次数 = 0;
+    if (当前向导 && typeof 当前向导.销毁 === 'function') {
+      try { 当前向导.销毁(); } catch (e) {}
+    }
+    当前向导 = null;
+    if (向导包装 && 向导包装.parentNode) 向导包装.parentNode.removeChild(向导包装);
+    向导包装 = null;
+  }
+
+  function 挂载内嵌向导() {
+    if (当前向导 && 向导包装) {
+      if (typeof 当前向导.设定主题 === 'function') {
+        try { 当前向导.设定主题(状态.主题); } catch (e) {}
+      }
+      return 向导包装;
+    }
+    const loader = win.__DMK_SETUP_LOADER__;
+    if (!loader || typeof loader.挂载 !== 'function') return null;
+
+    const wrap = 元素('div', 'im-wizard-wrap');
+    const bar = 元素('div', 'im-wizard-bar');
+    bar.appendChild(元素('b', null, '冒险者登记 · 沉浸建档'));
+    const fallbackBtn = 元素('button', 'im-empty-act is-ghost', '回原生 #0');
+    fallbackBtn.type = 'button';
+    fallbackBtn.style.padding = '4px 10px';
+    fallbackBtn.style.fontSize = '11.5px';
+    fallbackBtn.addEventListener('click', 切到原生模式);
+    bar.appendChild(fallbackBtn);
+    wrap.appendChild(bar);
+
+    const mount = 元素('div', 'im-wizard-host');
+    mount.addEventListener('setup:done', function () {
+      向导已结束 = true;
+      交互.轻提示('建档已完成，正在开启第一段剧情…');
+      try { 交互.刷新(); } catch (e) {}
+      调度刷新故事(true);
+    });
+    wrap.appendChild(mount);
+
+    try {
+      const handle = loader.挂载(mount, {
+        影子根: true,
+        内嵌: true,
+        主题: 状态.主题,
+        文档: doc,
+      });
+      if (!handle) return null;
+      当前向导 = handle;
+      向导包装 = wrap;
+      向导重试次数 = 0;
+      clearTimeout(向导轮询计时);
+      向导轮询计时 = 0;
+      return wrap;
+    } catch (e) {
+      console.warn('[迷宫饭·沉浸] 内嵌建档挂载失败，回退原生入口', e && e.message);
+      return null;
+    }
+  }
+
+  function 渲染空态向导卡(s, allMes) {
+    const 仅首楼 = allMes.length === 1 && 是向导首楼(allMes[0]);
+    if (!s || !s.就绪 || 向导已结束) {
+      const embedded = 挂载内嵌向导();
+      if (embedded) return embedded;
+
+      const card = 元素('div', 'im-empty-story');
+      const 有首楼向导 = 仅首楼 || allMes.some(是向导首楼);
+      if (有首楼向导 && 向导重试次数 < 15 && !已销毁) {
+        card.appendChild(元素('b', null, '冒险者登记 · 正在载入'));
+        card.appendChild(元素('p', null, '正在连接首楼建档向导，稍候片刻即可直接在此完成建档。'));
+        if (!向导轮询计时) {
+          向导轮询计时 = setTimeout(function () {
+            向导轮询计时 = 0;
+            向导重试次数 += 1;
+            if (!已销毁 && 状态.显示 && !已隐藏) 渲染故事流(交互.读(), true);
+          }, 400);
+        }
+        const btn = 元素('button', 'im-empty-act is-ghost', '直接回原生建档 →');
+        btn.type = 'button';
+        btn.addEventListener('click', 切到原生模式);
+        card.appendChild(btn);
+        return card;
+      }
+
+      card.appendChild(元素('b', null, '冒险者登记 · 尚未建档'));
+      card.appendChild(元素('p', null, 仅首楼
+        ? '未检测到运行中的建档向导入口。可以切回原生完成建档，或等首楼脚本载入后再试。'
+        : '当前变量还没初始化。先切回原生模式完成首楼建档，或检查 MVU 与 [initvar] 是否就位。'));
+      const btn = 元素('button', 'im-empty-act', '切回原生完成建档 →');
+      btn.type = 'button';
+      btn.addEventListener('click', 切到原生模式);
+      card.appendChild(btn);
+      return card;
+    }
+    const card = 元素('div', 'im-empty-story');
+    card.appendChild(元素('b', null, '建档已就绪'));
+    card.appendChild(元素('p', null, '可以直接在下方输入框发出第一条行动，故事会在这里展开；也可以切回原生查看首楼记录。'));
+    const btn = 元素('button', 'im-empty-act is-ghost', '查看首楼（原生）');
+    btn.type = 'button';
+    btn.addEventListener('click', 切到原生模式);
+    card.appendChild(btn);
+    return card;
+  }
+
   function 渲染故事流(s, 强制重建) {
     const allMes = 读楼层列表();
     if (!allMes.length) {
+      const node = 渲染空态向导卡(s, allMes);
+      if (node && node === 向导包装 && node.parentNode === stream) return;
       清空节点(stream);
-      stream.appendChild(元素('div', 'im-empty-story', '当前还没有对话楼层。发送第一条行动后，故事会在这里以沉浸式排版展开。'));
+      stream.appendChild(node);
       return;
     }
 
@@ -2360,6 +2540,27 @@ export function 挂载沉浸() {
     const hiddenCount = startIdx;
 
     if (强制重建) {
+      let 可见楼 = 0;
+      const 待追加 = [];
+      slice.forEach(function (mesEl) {
+        const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
+        const node = 构建楼层内容(mesEl, s);
+        const 是空 = !node || !node.children || node.children.length === 0;
+        楼层缓存.set(mesEl, { fp, node, 空: 是空 });
+        if (!是空) {
+          待追加.push(node);
+          可见楼 += 1;
+        }
+      });
+      if (可见楼 === 0) {
+        const 空态 = 渲染空态向导卡(s, allMes);
+        if (空态 && 空态 === 向导包装 && 空态.parentNode === stream) return;
+        清空节点(stream);
+        stream.appendChild(空态);
+        return;
+      }
+      向导已结束 = false;
+      清理内嵌向导();
       清空节点(stream);
       if (hiddenCount > 0) {
         const more = 元素('button', 'im-load-more', '载入更早楼层（剩余 ' + hiddenCount + ' 楼）');
@@ -2372,12 +2573,7 @@ export function 挂载沉浸() {
         });
         stream.appendChild(more);
       }
-      slice.forEach(function (mesEl) {
-        const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
-        const node = 构建楼层内容(mesEl, s);
-        楼层缓存.set(mesEl, { fp, node });
-        stream.appendChild(node);
-      });
+      待追加.forEach(function (node) { stream.appendChild(node); });
       滚到底部(false);
       return;
     }
@@ -2387,18 +2583,24 @@ export function 挂载沉浸() {
     if ((hiddenCount > 0) !== !!existingMore) { 渲染故事流(s, true); return; }
     if (existingMore) existingMore.textContent = '载入更早楼层（剩余 ' + hiddenCount + ' 楼）';
 
-    const curChildren = Array.prototype.slice.call(stream.children).filter((c) => !c.classList || !c.classList.contains('im-load-more'));
-    if (curChildren.length !== slice.length) { 渲染故事流(s, true); return; }
+    const curChildren = Array.prototype.slice.call(stream.children).filter((c) => !c.classList || (!c.classList.contains('im-load-more') && !c.classList.contains('im-empty-story') && !c.classList.contains('im-wizard-wrap')));
+    const 可见切片 = slice.filter(function (mesEl) {
+      const hit = 楼层缓存.get(mesEl);
+      return !(hit && hit.空);
+    });
+    if (curChildren.length !== 可见切片.length) { 渲染故事流(s, true); return; }
 
-    slice.forEach(function (mesEl, idx) {
+    可见切片.forEach(function (mesEl, idx) {
       const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
       const hit = 楼层缓存.get(mesEl);
       if (hit && hit.fp === fp) return;
       const fresh = 构建楼层内容(mesEl, s);
-      楼层缓存.set(mesEl, { fp, node: fresh });
+      const 是空 = !fresh || !fresh.children || fresh.children.length === 0;
+      楼层缓存.set(mesEl, { fp, node: fresh, 空: 是空 });
+      if (是空) { 渲染故事流(s, true); return; }
       if (curChildren[idx] && curChildren[idx].parentNode === stream) {
         stream.replaceChild(fresh, curChildren[idx]);
-        if (idx === slice.length - 1) 末尾变了 = true;
+        if (idx === 可见切片.length - 1) 末尾变了 = true;
       }
     });
     if (末尾变了) 滚到底部(false);
@@ -2596,6 +2798,15 @@ export function 挂载沉浸() {
   }
   绑消息事件();
 
+  const 同步向导就绪 = function () {
+    if (已销毁 || !状态.显示 || 已隐藏 || 当前向导) return;
+    const s = 交互.读();
+    if (s && s.就绪 && !向导已结束) return;
+    向导重试次数 = 0;
+    渲染故事流(s, true);
+  };
+  try { win.addEventListener('dmk-setup-ready', 同步向导就绪); } catch (e) {}
+
   const 同步主题 = function () {
     try {
       const t = win.localStorage.getItem(主题键) === 'light' ? 'light' : 'dark';
@@ -2627,10 +2838,12 @@ export function 挂载沉浸() {
       消息解绑列表.forEach(function (stopFn) { try { stopFn(); } catch (e) {} });
       消息解绑列表 = [];
       消息已绑键.clear();
+      try { win.removeEventListener('dmk-setup-ready', 同步向导就绪); } catch (e) {}
       try { win.removeEventListener('mz-theme-change', 同步主题); } catch (e) {}
       try { doc.removeEventListener('keydown', 键盘处理); } catch (e) {}
       try { 自身窗.removeEventListener('pagehide', 卸载处理); } catch (e) {}
       try { 自身窗.removeEventListener('unload', 卸载处理); } catch (e) {}
+      清理内嵌向导();
       灯箱.关灯箱();
       关设置();
       销毁快掷弹窗(doc);
