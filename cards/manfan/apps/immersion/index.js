@@ -261,15 +261,14 @@ const 布局样式 = `
   white-space:nowrap;opacity:.9;
 }
 
-/* 左上角海报式题头：眉标 + 主地点大字斜切highlight + JRPG 斜体日历印记 */
-.im-loc-group{display:flex;align-items:flex-end;gap:18px;flex:1;min-width:0;flex-wrap:nowrap}
+/* 左上角海报式题头：眉标 + 主地点大字斜切highlight + JRPG 斜体日历印记（地点名完整显示不省略） */
+.im-loc-group{display:flex;align-items:flex-end;gap:10px 18px;flex:1;min-width:0;flex-wrap:wrap}
 .im-loc-stack{
   display:flex;flex-direction:column;gap:2px;min-width:0;flex:0 1 auto;
 }
 .im-loc-eyebrow{
-  display:inline-flex;align-items:center;gap:6px;
-  font:700 10.5px/1 var(--display);letter-spacing:.18em;color:var(--im-muted);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 6px;
+  font:700 10.5px/1.3 var(--display);letter-spacing:.18em;color:var(--im-muted);
 }
 .im-loc-eyebrow::before{
   content:"";width:5px;height:5px;background:var(--im-crimson);transform:rotate(45deg);flex:0 0 5px;
@@ -277,8 +276,8 @@ const 布局样式 = `
 .im-loc-eyebrow .sep{color:var(--im-outline);margin:0 4px;font-weight:400}
 .im-loc-text{
   display:inline-block;max-width:100%;align-self:flex-start;
-  font:900 22px/1.12 var(--display);color:var(--im-ivory);letter-spacing:.03em;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font:900 22px/1.18 var(--display);color:var(--im-ivory);letter-spacing:.03em;
+  white-space:normal;overflow-wrap:anywhere;word-break:break-word;
   padding:1px 10px 2px 3px;margin-left:-3px;
   transform:rotate(-0.8deg) skewX(-3deg);
   background:linear-gradient(100deg,var(--im-title-mark) 0%,var(--im-title-mark) 82%,transparent 100%);
@@ -288,7 +287,7 @@ const 布局样式 = `
   display:inline-flex;align-items:baseline;gap:8px;flex:0 0 auto;
   padding-left:14px;border-left:1px solid var(--im-outline-var);
   transform:skewX(-4deg);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;
 }
 .im-cal-big{
   font:900 italic 22px/.95 var(--display);color:var(--im-crimson);
@@ -432,8 +431,8 @@ const 布局样式 = `
 }
 .im-bubble-npc::before{top:-1px}
 .im-bubble-npc::after{bottom:-1px;transform:scaleX(-1)}
-.im-bubble-npc p{margin:0;font:500 15px/1.7 var(--sans);color:var(--im-ivory);word-break:break-word;white-space:pre-wrap}
-.im-dlg-act{color:var(--im-muted);font-size:.93em}
+.im-bubble-npc p{margin:0;font:600 17px/1.72 var(--sans);color:var(--im-ivory);word-break:break-word;white-space:pre-wrap}
+.im-dlg-act{color:var(--im-muted);font-size:13.5px;font-weight:400}
 
 .im-bubble-user{
   position:relative;max-width:min(520px,76%);padding:13px 26px 14px;
@@ -448,7 +447,7 @@ const 布局样式 = `
 }
 .im-bubble-user::before{top:-1px}
 .im-bubble-user::after{bottom:-1px;transform:scaleX(-1)}
-.im-bubble-user p{margin:0;font:500 15px/1.62 var(--sans);color:var(--im-ivory);word-break:break-word;white-space:pre-wrap}
+.im-bubble-user p{margin:0;font:500 16.5px/1.64 var(--sans);color:var(--im-ivory);word-break:break-word;white-space:pre-wrap}
 
 /* 方案 B 特写卡：四边手撕纸轮廓 + 软影 + 余烬光晕（去掉生硬激光切边） */
 .im-closeup-wrap{filter:drop-shadow(var(--im-cu-shadow))}
@@ -928,7 +927,9 @@ const 布局样式 = `
   .im-cu-line{font-size:18px}
   .im-codex-pic{height:230px}
   .im-bubble-npc{padding:14px 20px 12px 24px}
+  .im-bubble-npc p{font-size:16px}
   .im-bubble-user{max-width:82%;padding:10px 16px}
+  .im-bubble-user p{font-size:15.5px}
 
   /* 手机端输入条：单行起手、多行自增高度且可滚动（避免扎营/投掷追加换行被裁切） */
   .im-composer{padding:6px 6px;gap:5px;clip-path:none}
@@ -1081,6 +1082,7 @@ const 对白正则 = /^([^\s:：「『“"（）()]{1,10})\s*[：:]\s*([「『�
 
 const 跳过类名列表 = [
   'mz-sb',
+  'mz-var',
   'TH-render',
   'TH-collapse-code-block-button',
   'TH-code-block',
@@ -1175,6 +1177,7 @@ function 解析对白行(line, 人物表, 在场表, 预设名单) {
 function 是代码提示文本(txt) {
   const s = String(txt || '').trim();
   if (!s) return false;
+  if (/^变量结算\s*·\s*(?:完成|进行中)$/.test(s)) return true;
   if (/^(?:显示|隐藏)前端代码块(?:<[^>]*>)?/.test(s) && s.length < 80) return true;
   if (/^<div\s+class=["']mz-sb["']/i.test(s)) return true;
   if (/^function\s+扫\s*\(\)/.test(s)) return true;

@@ -21,6 +21,8 @@ const 快捷样式 = `
   --qa-gold-bg:linear-gradient(135deg,#f8e3a1 0%,#e8bc55 100%);
   --qa-fumble-bg:#962231;--qa-fumble-ink:#fff5f6;--qa-cyan:#24697d;
   --qa-die-fill:#f0eee8;--qa-die-facet:#e2dfd6;--qa-die-stroke:#23272c;
+  --qa-d10-front:#f6f4ee;--qa-d10-ul:#eae7de;--qa-d10-ur:#e0dcd1;
+  --qa-d10-ll:#d3cec2;--qa-d10-lr:#c5bfb2;--qa-d10-hi:rgba(255,255,255,.72);
   --qa-shadow:6px 6px 0 rgba(35,39,44,.28);
   position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;
   padding:max(16px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px))
@@ -36,6 +38,8 @@ const 快捷样式 = `
   --qa-gold-bg:linear-gradient(135deg,#5a4212 0%,#3a290b 100%);
   --qa-fumble-bg:#6f1826;--qa-fumble-ink:#fff2f4;--qa-cyan:#35bdf2;
   --qa-die-fill:#202d36;--qa-die-facet:#162027;--qa-die-stroke:#e2d8c3;
+  --qa-d10-front:#263640;--qa-d10-ul:#1f2d36;--qa-d10-ur:#19252d;
+  --qa-d10-ll:#131d24;--qa-d10-lr:#0e161c;--qa-d10-hi:rgba(242,237,225,.24);
   --qa-shadow:6px 6px 0 rgba(0,0,0,.48);
 }
 #${弹窗ID} *{box-sizing:border-box}
@@ -51,12 +55,23 @@ const 快捷样式 = `
   border-color:var(--qa-gold);
   background:var(--qa-gold-bg);
   box-shadow:5px 5px 0 var(--qa-gold);
+  --qa-d10-front:#fcecb8;--qa-d10-ul:#f3da8c;--qa-d10-ur:#e9c96c;
+  --qa-d10-ll:#dab44f;--qa-d10-lr:#c99d36;--qa-die-stroke:#7d5207;
+}
+#${弹窗ID}[data-theme="dark"] .qa-slip.is-crit{
+  --qa-d10-front:#5e4411;--qa-d10-ul:#4d370c;--qa-d10-ur:#412e09;
+  --qa-d10-ll:#342407;--qa-d10-lr:#271a05;--qa-die-stroke:#e8b84b;
 }
 #${弹窗ID} .qa-slip.is-fumble{
   border-color:#2b2e33;
   background:var(--qa-fumble-bg);
   color:var(--qa-fumble-ink);
   box-shadow:5px 5px 0 rgba(43,46,51,.48);
+  --qa-d10-front:#801c2a;--qa-d10-ul:#6d1623;--qa-d10-ur:#5e121e;
+  --qa-d10-ll:#4d0e18;--qa-d10-lr:#3d0a12;--qa-die-stroke:#2b2e33;
+}
+#${弹窗ID}[data-theme="dark"] .qa-slip.is-fumble{
+  --qa-die-stroke:#ffd2d9;
 }
 #${弹窗ID} .qa-sheen{
   position:absolute;inset:0;pointer-events:none;opacity:0;
@@ -83,31 +98,54 @@ const 快捷样式 = `
   font:700 14px/1 sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;
 }
 #${弹窗ID} .qa-stage{
-  position:relative;display:flex;align-items:center;justify-content:center;gap:14px;
-  min-height:92px;cursor:pointer;user-select:none;
+  position:relative;display:flex;align-items:center;justify-content:center;gap:16px;
+  min-height:102px;cursor:pointer;user-select:none;
 }
 #${弹窗ID} .qa-rays{position:absolute;width:128px;height:128px;pointer-events:none;opacity:0}
 #${弹窗ID} .qa-slip.is-crit .qa-rays{animation:qaRays .55s ease-out forwards}
-#${弹窗ID} .qa-die-wrap{position:relative;width:72px;height:72px;display:flex;align-items:center;justify-content:center;contain:layout style}
-#${弹窗ID} .qa-die-svg{position:relative;z-index:1;width:68px;height:68px;overflow:visible;transform-origin:center center;will-change:transform;backface-visibility:hidden;transform:translate3d(0,0,0)}
-#${弹窗ID} .qa-die-poly{fill:var(--qa-die-fill);stroke:var(--qa-die-stroke);stroke-width:2.2;stroke-linejoin:round}
-#${弹窗ID} .qa-die-facet{fill:var(--qa-die-facet);stroke:var(--qa-die-stroke);stroke-width:1.3;stroke-linejoin:round}
-#${弹窗ID} .qa-die-line{stroke:var(--qa-die-stroke);stroke-width:1.15}
-#${弹窗ID} .qa-slip.is-crit .qa-die-poly{fill:#fae5a5;stroke:#8a5e0c}
-#${弹窗ID} .qa-slip.is-crit .qa-die-facet{fill:#edd07a;stroke:#8a5e0c}
-#${弹窗ID}[data-theme="dark"] .qa-slip.is-crit .qa-die-poly{fill:#513a0e;stroke:#e2a832}
-#${弹窗ID}[data-theme="dark"] .qa-slip.is-crit .qa-die-facet{fill:#3a290b;stroke:#e2a832}
-#${弹窗ID} .qa-slip.is-fumble .qa-die-poly{fill:#7a1c29;stroke:#2b2e33}
-#${弹窗ID} .qa-slip.is-fumble .qa-die-facet{fill:#5f131e;stroke:#2b2e33}
-#${弹窗ID} .qa-slip.is-fumble .qa-die-line{stroke:#f2c9cf}
+#${弹窗ID} .qa-die-wrap{position:relative;width:78px;height:78px;display:flex;align-items:center;justify-content:center;contain:layout style}
+#${弹窗ID} .qa-die-svg{position:relative;z-index:1;width:76px;height:76px;display:block;overflow:visible;transform-origin:center center;will-change:transform;backface-visibility:hidden;transform:translate3d(0,0,0)}
+#${弹窗ID} .qa-d10-front{fill:var(--qa-d10-front);stroke:var(--qa-die-stroke);stroke-width:1.35;stroke-linejoin:round}
+#${弹窗ID} .qa-d10-ul{fill:var(--qa-d10-ul);stroke:var(--qa-die-stroke);stroke-width:1.25;stroke-linejoin:round}
+#${弹窗ID} .qa-d10-ur{fill:var(--qa-d10-ur);stroke:var(--qa-die-stroke);stroke-width:1.25;stroke-linejoin:round}
+#${弹窗ID} .qa-d10-ll{fill:var(--qa-d10-ll);stroke:var(--qa-die-stroke);stroke-width:1.25;stroke-linejoin:round}
+#${弹窗ID} .qa-d10-lr{fill:var(--qa-d10-lr);stroke:var(--qa-die-stroke);stroke-width:1.25;stroke-linejoin:round}
+#${弹窗ID} .qa-d10-hi{fill:none;stroke:var(--qa-d10-hi);stroke-width:1.1;stroke-linecap:round}
+#${弹窗ID} .qa-d10-outline{fill:none;stroke:var(--qa-die-stroke);stroke-width:2.1;stroke-linejoin:round}
 #${弹窗ID} .qa-die-num{
   position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;
-  font:900 italic 22px/1 Georgia,"Noto Serif SC",serif;font-variant-numeric:tabular-nums;
-  color:var(--qa-ink);pointer-events:none;
+  padding-bottom:9px;
+  font:900 italic 23px/1 Georgia,"Noto Serif SC",serif;font-variant-numeric:tabular-nums;
+  color:var(--qa-ink);pointer-events:none;will-change:transform,opacity;
 }
-#${弹窗ID} .qa-slip.is-crit .qa-die-num{color:#5e3b00}
-#${弹窗ID}[data-theme="dark"] .qa-slip.is-crit .qa-die-num{color:#fae6ad}
-#${弹窗ID} .qa-slip.is-fumble .qa-die-num{color:#fff}
+#${弹窗ID} .qa-slip.is-crit .qa-die-num{color:#543400}
+#${弹窗ID}[data-theme="dark"] .qa-slip.is-crit .qa-die-num{color:#fff0be}
+#${弹窗ID} .qa-slip.is-fumble .qa-die-num{color:#fff5f6}
+@keyframes qaSpinSvgL{
+  0%{transform:translate3d(0,0,0) rotate(-360deg) scale3d(.92,.92,1)}
+  24%{transform:translate3d(0,-11px,0) rotate(-175deg) scale3d(1.06,1.06,1)}
+  56%{transform:translate3d(0,2px,0) rotate(-34deg) scale3d(1.02,.97,1)}
+  78%{transform:translate3d(0,-3px,0) rotate(5deg) scale3d(1.01,1.01,1)}
+  100%{transform:translate3d(0,0,0) rotate(0deg) scale3d(1,1,1)}
+}
+@keyframes qaSpinSvgR{
+  0%{transform:translate3d(0,0,0) rotate(360deg) scale3d(.92,.92,1)}
+  24%{transform:translate3d(0,-11px,0) rotate(175deg) scale3d(1.06,1.06,1)}
+  56%{transform:translate3d(0,2px,0) rotate(34deg) scale3d(1.02,.97,1)}
+  78%{transform:translate3d(0,-3px,0) rotate(-5deg) scale3d(1.01,1.01,1)}
+  100%{transform:translate3d(0,0,0) rotate(0deg) scale3d(1,1,1)}
+}
+@keyframes qaNumHop{
+  0%{opacity:.78;transform:translate3d(0,0,0)}
+  24%{opacity:.78;transform:translate3d(0,-11px,0)}
+  56%{opacity:.92;transform:translate3d(0,2px,0)}
+  78%{opacity:1;transform:translate3d(0,-3px,0)}
+  100%{opacity:1;transform:translate3d(0,0,0)}
+}
+#${弹窗ID} .qa-die-wrap.spin-l .qa-die-svg{animation:qaSpinSvgL 640ms cubic-bezier(.18,.88,.32,1) both}
+#${弹窗ID} .qa-die-wrap.spin-r .qa-die-svg{animation:qaSpinSvgR 640ms cubic-bezier(.18,.88,.32,1) both}
+#${弹窗ID} .qa-die-wrap.spin-l .qa-die-num,
+#${弹窗ID} .qa-die-wrap.spin-r .qa-die-num{animation:qaNumHop 640ms cubic-bezier(.18,.88,.32,1) both}
 #${弹窗ID} .qa-ft{
   display:flex;align-items:center;justify-content:space-between;gap:8px;
   margin-top:10px;padding-top:9px;border-top:1px solid var(--qa-line);
@@ -154,7 +192,8 @@ const 快捷样式 = `
 .dmk-pool-empty{font:12px/1.5 sans-serif;opacity:.68}
 
 @media(prefers-reduced-motion:reduce){
-  #${弹窗ID} .qa-slip,#${弹窗ID} .qa-sheen,#${弹窗ID} .qa-rays{animation:none !important;transition:none !important}
+  #${弹窗ID} .qa-slip,#${弹窗ID} .qa-sheen,#${弹窗ID} .qa-rays,
+  #${弹窗ID} .qa-die-svg,#${弹窗ID} .qa-die-num{animation:none !important;transition:none !important}
 }
 `;
 
@@ -209,8 +248,7 @@ function 格式化D100(v) {
 
 function 判定结果签(v) {
   if (v <= 5) return { cls: 'is-crit', text: '★ 大成功', color: 'var(--qa-crit-tag)' };
-  if (v === 100) return { cls: 'is-fumble', text: '大失败（00 必中）', color: '#fff5f6' };
-  if (v >= 96) return { cls: 'is-fumble', text: '大失败？（线<50）', color: '#ffd6dc' };
+  if (v >= 96) return { cls: 'is-fumble', text: '大失败', color: '#fff5f6' };
   return { cls: '', text: '已落定', color: 'var(--qa-muted)' };
 }
 
@@ -225,14 +263,14 @@ function 建SVG(doc, tag, attrs) {
 }
 
 function 建十面骰SVG(doc) {
-  const svg = 建SVG(doc, 'svg', { class: 'qa-die-svg', viewBox: '0 0 80 80', 'aria-hidden': 'true' });
-  svg.appendChild(建SVG(doc, 'polygon', { class: 'qa-die-poly', points: '40,4 70,22 76,46 40,76 4,46 10,22' }));
-  svg.appendChild(建SVG(doc, 'polygon', { class: 'qa-die-facet', points: '40,4 60,30 40,56 20,30' }));
-  [['40', '4', '40', '14'], ['70', '22', '60', '30'], ['10', '22', '20', '30'],
-   ['76', '46', '60', '30'], ['4', '46', '20', '30'], ['40', '56', '40', '76'],
-   ['76', '46', '40', '56'], ['4', '46', '40', '56']].forEach(function (ln) {
-    svg.appendChild(建SVG(doc, 'line', { class: 'qa-die-line', x1: ln[0], y1: ln[1], x2: ln[2], y2: ln[3] }));
-  });
+  const svg = 建SVG(doc, 'svg', { class: 'qa-die-svg', viewBox: '0 0 84 84', 'aria-hidden': 'true' });
+  svg.appendChild(建SVG(doc, 'polygon', { class: 'qa-d10-ul', points: '42,4 22,39 7,46 11,28' }));
+  svg.appendChild(建SVG(doc, 'polygon', { class: 'qa-d10-ur', points: '42,4 73,28 77,46 62,39' }));
+  svg.appendChild(建SVG(doc, 'polygon', { class: 'qa-d10-ll', points: '22,39 42,57 42,80 7,46' }));
+  svg.appendChild(建SVG(doc, 'polygon', { class: 'qa-d10-lr', points: '62,39 77,46 42,80 42,57' }));
+  svg.appendChild(建SVG(doc, 'polygon', { class: 'qa-d10-front', points: '42,4 62,39 42,57 22,39' }));
+  svg.appendChild(建SVG(doc, 'polyline', { class: 'qa-d10-hi', points: '24,38 42,7 60,38' }));
+  svg.appendChild(建SVG(doc, 'polygon', { class: 'qa-d10-outline', points: '42,4 73,28 77,46 42,80 7,46 11,28' }));
   return svg;
 }
 
@@ -358,7 +396,10 @@ export function 打开D100快掷(doc, win, 选项) {
   root.appendChild(slip);
   d.body.appendChild(root);
 
-  let raf = 0;
+  let raf1 = 0;
+  let raf2 = 0;
+  let timers = [];
+  let endListener = null;
   let running = false;
   let target = 100;
   let lastStr = '00';
@@ -366,12 +407,24 @@ export function 打开D100快掷(doc, win, 选项) {
     try { return !!(w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches); }
     catch (e) { return false; }
   })();
+  const 设时 = (typeof w.setTimeout === 'function') ? w.setTimeout.bind(w) : setTimeout;
+  const 清时 = (typeof w.clearTimeout === 'function') ? w.clearTimeout.bind(w) : clearTimeout;
 
   function 停动画() {
-    if (raf && typeof w.cancelAnimationFrame === 'function') {
-      try { w.cancelAnimationFrame(raf); } catch (e) { /* 忽略 */ }
+    if (typeof w.cancelAnimationFrame === 'function') {
+      if (raf1) { try { w.cancelAnimationFrame(raf1); } catch (e) { /* 忽略 */ } }
+      if (raf2) { try { w.cancelAnimationFrame(raf2); } catch (e) { /* 忽略 */ } }
     }
-    raf = 0;
+    raf1 = 0;
+    raf2 = 0;
+    timers.forEach(function (id) { try { 清时(id); } catch (e) { /* 忽略 */ } });
+    timers = [];
+    if (endListener) {
+      try {
+        if (typeof dieT.removeEventListener === 'function') dieT.removeEventListener('animationend', endListener);
+      } catch (e) { /* 忽略 */ }
+      endListener = null;
+    }
   }
 
   function 收尾(val) {
@@ -379,8 +432,8 @@ export function 打开D100快掷(doc, win, 选项) {
     running = false;
     const str = 格式化D100(val);
     lastStr = str;
-    dieT.style.transform = 'translate3d(0,0,0) rotate(0deg)';
-    dieU.style.transform = 'translate3d(0,0,0) rotate(0deg)';
+    wrapT.classList.remove('spin-l');
+    wrapU.classList.remove('spin-r');
     numT.textContent = str[0];
     numU.textContent = str[1];
     const r = 判定结果签(val);
@@ -402,6 +455,8 @@ export function 打开D100快掷(doc, win, 选项) {
     target = 掷D100(w);
     const str = 格式化D100(target);
     slip.classList.remove('is-crit', 'is-fumble', 'anim-settle', 'anim-nudge');
+    wrapT.classList.remove('spin-l');
+    wrapU.classList.remove('spin-r');
     if (reduceMotion || typeof w.requestAnimationFrame !== 'function') {
       收尾(target);
       return;
@@ -410,35 +465,37 @@ export function 打开D100快掷(doc, win, 选项) {
     tag.textContent = '掷出中…';
     tag.style.color = 'var(--qa-cyan)';
     hint.textContent = '点骰面可跳过';
-    const t0 = (w.performance && typeof w.performance.now === 'function') ? w.performance.now() : Date.now();
-    const durT = 860, durU = 1280;
-    let lastFlipT = 0, lastFlipU = 0;
 
-    function tick(now) {
-      const el = now - t0;
-      const pT = Math.min(1, el / durT);
-      const pU = Math.min(1, el / durU);
-      const eT = 1 - Math.pow(1 - pT, 3);
-      const eU = 1 - Math.pow(1 - pU, 3);
-      const bT = pT < 1 ? -Math.abs(Math.sin(pT * Math.PI * 2.2)) * 8 * (1 - pT) : 0;
-      const bU = pU < 1 ? -Math.abs(Math.sin(pU * Math.PI * 2.6)) * 10 * (1 - pU) : 0;
-      dieT.style.transform = 'translate3d(0,' + bT.toFixed(1) + 'px,0) rotate(' + ((1 - eT) * -420).toFixed(1) + 'deg)';
-      dieU.style.transform = 'translate3d(0,' + bU.toFixed(1) + 'px,0) rotate(' + ((1 - eU) * 540).toFixed(1) + 'deg)';
+    // 双 rAF 确保重新挂上纯 CSS GPU 合成层动画（640ms 双骰同停，不占主线程逐帧算坐标）
+    raf1 = w.requestAnimationFrame(function () {
+      raf1 = 0;
+      raf2 = w.requestAnimationFrame(function () {
+        raf2 = 0;
+        if (!running) return;
+        wrapT.classList.add('spin-l');
+        wrapU.classList.add('spin-r');
 
-      if (pT < 1 && now - lastFlipT > 45 + pT * 110) {
-        numT.textContent = String(Math.floor(Math.random() * 10));
-        lastFlipT = now;
-      } else if (pT >= 1) numT.textContent = str[0];
+        // 仅在高速自转段少量切字，在落地触桌瞬间（390ms）同时锁死真结果，杜绝停稳后跳字
+        [55, 125, 205, 295].forEach(function (ms) {
+          timers.push(设时(function () {
+            if (!running) return;
+            numT.textContent = String(Math.floor(Math.random() * 10));
+            numU.textContent = String(Math.floor(Math.random() * 10));
+          }, ms));
+        });
+        timers.push(设时(function () {
+          if (!running) return;
+          numT.textContent = str[0];
+          numU.textContent = str[1];
+        }, 390));
 
-      if (pU < 1 && now - lastFlipU > 45 + pU * 130) {
-        numU.textContent = String(Math.floor(Math.random() * 10));
-        lastFlipU = now;
-      } else if (pU >= 1) numU.textContent = str[1];
-
-      if (pU < 1) raf = w.requestAnimationFrame(tick);
-      else 收尾(target);
-    }
-    raf = w.requestAnimationFrame(tick);
+        endListener = function () { if (running) 收尾(target); };
+        try {
+          if (typeof dieT.addEventListener === 'function') dieT.addEventListener('animationend', endListener);
+        } catch (e) { /* 忽略 */ }
+        timers.push(设时(function () { if (running) 收尾(target); }, 690));
+      });
+    });
   }
 
   function 关() { 销毁快掷弹窗(d); }

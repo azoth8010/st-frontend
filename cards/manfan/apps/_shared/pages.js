@@ -274,6 +274,8 @@ export const 页面样式 = `
 .dmk-dish.done .no{display:none}
 .dmk-dish.done .nm{color:var(--ink);font-weight:700}
 .dmk-dish .st{color:var(--ok);font-size:11.5px;font-weight:700;white-space:nowrap;flex:0 0 auto}
+.dmk-dish .lk{font:600 10.5px/1.1 var(--sans);color:var(--ink-3);padding:2px 6px;
+  border:1px dashed var(--hairline-strong);opacity:.78;white-space:nowrap;flex:0 0 auto;letter-spacing:.04em}
 
 /* 料理 CG 大图灯箱 */
 .dmk-lightbox{position:fixed;inset:0;z-index:2147483646;pointer-events:auto;
@@ -305,6 +307,7 @@ export const 页面样式 = `
   .dmk-pages-scope .dmk-wd-info{margin-top:0;padding-top:0;border-top:0}
   .dmk-pages-scope .dmk-dish-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
   .dmk-pages-scope .dmk-dish{padding:5px 7px;min-height:48px;gap:6px}
+  .dmk-pages-scope .dmk-dish .lk{padding:1px 4px;font-size:10px}
   .dmk-pages-scope .dmk-dish-pic{width:44px;height:36px;flex:0 0 44px}
   .dmk-pages-scope .dmk-rel-grid.is-solo{grid-template-columns:1fr}
   .dmk-pages-scope .dmk-zoom-btn{min-width:30px;height:30px}
@@ -1101,6 +1104,7 @@ export function 创建页面渲染器(ctx) {
       meta.appendChild(元素('span', 'no', String(i + 1).padStart(2, '0')));
       meta.appendChild(元素('span', 'nm', 名));
       if (it) meta.appendChild(元素('span', 'st', (it.best || 1) + '★'));
+      else meta.appendChild(元素('span', 'lk', '未解锁'));
       cell.appendChild(meta);
       dg.appendChild(cell);
     });
