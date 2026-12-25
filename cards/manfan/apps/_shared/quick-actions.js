@@ -200,7 +200,11 @@ const 快捷样式 = `
 function 注入样式(doc) {
   if (!doc || !doc.head) return;
   try {
-    if (doc.getElementById(样式ID)) return;
+    const old = doc.getElementById(样式ID);
+    if (old) {
+      if (old.textContent !== 快捷样式) old.textContent = 快捷样式;
+      return;
+    }
     const st = doc.createElement('style');
     st.id = 样式ID;
     st.textContent = 快捷样式;

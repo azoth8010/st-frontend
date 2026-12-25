@@ -264,7 +264,7 @@ const 布局样式 = `
 /* 左上角海报式题头：眉标 + 主地点大字斜切highlight + JRPG 斜体日历印记（地点名完整显示不省略） */
 .im-loc-group{display:flex;align-items:flex-end;gap:10px 18px;flex:1;min-width:0;flex-wrap:wrap}
 .im-loc-stack{
-  display:flex;flex-direction:column;gap:2px;min-width:0;flex:0 1 auto;
+  display:flex;flex-direction:column;gap:2px;min-width:0;max-width:100%;flex:0 1 auto;
 }
 .im-loc-eyebrow{
   display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 6px;
@@ -277,8 +277,8 @@ const 布局样式 = `
 .im-loc-text{
   display:inline-block;max-width:100%;align-self:flex-start;
   font:900 22px/1.18 var(--display);color:var(--im-ivory);letter-spacing:.03em;
-  white-space:normal;overflow-wrap:anywhere;word-break:break-word;
-  padding:1px 10px 2px 3px;margin-left:-3px;
+  white-space:normal;overflow-wrap:break-word;word-break:normal;
+  padding:1px 10px 2px 4px;margin:0;
   transform:rotate(-0.8deg) skewX(-3deg);
   background:linear-gradient(100deg,var(--im-title-mark) 0%,var(--im-title-mark) 82%,transparent 100%);
 }

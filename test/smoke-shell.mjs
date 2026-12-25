@@ -781,11 +781,15 @@ ok('销毁沉浸模式后解绑全部消息事件',
     imSrc.includes('流式活跃截止') && imSrc.includes('渲染故事流(交互.读(), false, true)') && imSrc.includes('仅末楼 && 可见切片.length > 0'));
   ok('沉浸模式过滤 .mz-var 与「变量结算 · 完成」避免漏进剧情流',
     imSrc.includes("'mz-var'") && imSrc.includes('变量结算'));
-  ok('沉浸模式地点名取消单行省略并加大角色台词字号',
+  ok('沉浸模式地点名取消单行省略与负左外边距（避免 4 字折行）并加大角色台词字号',
     !imSrc.includes('.im-loc-text{\n  display:inline-block;max-width:100%;align-self:flex-start;\n  font:900 22px/1.12 var(--display);color:var(--im-ivory);letter-spacing:.03em;\n  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;') &&
+    imSrc.includes('padding:1px 10px 2px 4px;margin:0;') &&
+    !imSrc.includes('overflow-wrap:anywhere') &&
     imSrc.includes('.im-bubble-npc p{margin:0;font:600 17px/1.72') &&
     imSrc.includes('.im-dlg-act{color:var(--im-muted);font-size:13.5px;font-weight:400}'));
   const qaSrc = fs.readFileSync(path.join(TMP, 'apps', '_shared', 'quick-actions.mjs'), 'utf8');
+  ok('快掷样式注入在已存在旧 style 时自动覆写更新（免 F5 残留旧样式致十面骰变黑）',
+    qaSrc.includes('if (old.textContent !== 快捷样式) old.textContent = 快捷样式;'));
   ok('快掷 D100 大失败统一为固定 96–00（不再显示线<50不确定文案）',
     qaSrc.includes("if (v >= 96) return { cls: 'is-fumble', text: '大失败'") && !qaSrc.includes('线<50'));
   ok('快掷 D100 使用五面立体十面骰与 640ms 双骰同步纯 CSS GPU 自转动画（无定格光晕）',
