@@ -27,7 +27,9 @@ const 模式键 = 'dmk:mode';
 const 主题键 = 'dmk:theme';
 const 玩家头像键 = 'dmk:playerAvatar';
 const 沉浸页键 = 'dmk:immersion:page';
-const 每页楼数 = 20;
+const 楼数键 = 'dmk:immersion:pageSize';
+const 楼数档位 = [5, 10, 20, 50];
+const 默认每页楼数 = 10;
 const 全部页签 = ['剧情'].concat(主页表);
 
 // 10 张场景背景图（cloudflare-imgbed 直压 WebP，均已验证 HTTP 200）。
@@ -366,7 +368,6 @@ const 布局样式 = `
 .im-load-more:hover{border-color:var(--im-cyan);color:var(--im-ivory)}
 
 .im-floor{
-  content-visibility:auto;contain-intrinsic-size:0 160px;
   display:flex;flex-direction:column;gap:12px;
 }
 
@@ -872,6 +873,9 @@ const 布局样式 = `
 .im-set-acts{display:flex;gap:8px;justify-content:flex-end}
 .im-set-btn{min-height:34px;padding:0 14px;border:1px solid var(--im-outline);background:transparent;color:var(--im-ivory);font:700 12.5px var(--sans);cursor:pointer}
 .im-set-btn.is-pri{background:var(--im-crimson);border-color:var(--im-crimson);color:#fff}
+.im-set-segs{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.im-set-seg{min-width:44px;min-height:32px;padding:0 10px;border:1px solid var(--im-outline);background:transparent;color:var(--im-ivory);font:700 12.5px var(--mono);cursor:pointer}
+.im-set-seg[aria-pressed="true"]{background:var(--im-crimson);border-color:var(--im-crimson);color:#fff}
 .im-switch{width:50px;height:28px;border-radius:14px;border:1px solid var(--im-outline);background:var(--im-track-bg);position:relative;cursor:pointer;padding:0}
 .im-switch::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:var(--im-ivory-2);transition:left 120ms ease}
 .im-switch[aria-pressed="true"]{background:var(--im-ok);border-color:var(--im-ok)}
@@ -1054,6 +1058,19 @@ function 读记忆页(win) {
 
 function 存记忆页(win, p) {
   try { win.localStorage.setItem(沉浸页键, p); } catch (e) { /* 忽略 */ }
+}
+
+function 读每页楼数(win) {
+  try {
+    const n = Number(win.localStorage.getItem(楼数键));
+    return 楼数档位.includes(n) ? n : 默认每页楼数;
+  } catch (e) { return 默认每页楼数; }
+}
+
+function 存每页楼数(win, n) {
+  const v = 楼数档位.includes(Number(n)) ? Number(n) : 默认每页楼数;
+  try { win.localStorage.setItem(楼数键, String(v)); } catch (e) { /* 忽略 */ }
+  return v;
 }
 
 function 三级地点文本(世界) {
@@ -1270,11 +1287,13 @@ export function 挂载沉浸() {
   style.textContent = 沉浸令牌CSS + '\n' + 页面样式 + '\n' + 布局样式;
   root.appendChild(style);
 
+  const 初始每页楼数 = 读每页楼数(win);
   const 状态 = {
     显示: false,
     页: 读记忆页(win),
     主题: (function () { try { return win.localStorage.getItem(主题键) === 'light' ? 'light' : 'dark'; } catch (e) { return 'dark'; } })(),
-    显示楼数: 每页楼数,
+    每页楼数: 初始每页楼数,
+    显示楼数: 初始每页楼数,
     地图视图: '迷宫',
     地图缩放: 100,
     选中地点: null,
@@ -1290,12 +1309,18 @@ export function 挂载沉浸() {
     玩家头像: 读玩家头像(win),
     骰子: 骰子已开(),
     已滚动离开底部: false,
+    上次剧情顶: null,
+    上次剧情底距: 0,
   };
 
   let 已隐藏 = false;
   let 已销毁 = false;
   let 原bodyOverflow = '';
   let 已锁滚动 = false;
+  let 程序滚动中 = false;
+  let 程序滚动RAF = 0;
+  let 滚底RAF = 0;
+  let 上次切片 = [];
   let 当前向导 = null;
   let 向导包装 = null;
   let 向导轮询计时 = 0;
@@ -1482,12 +1507,17 @@ export function 挂载沉浸() {
   stream.setAttribute('role', 'log');
   stream.setAttribute('aria-live', 'polite');
   stream.addEventListener('scroll', function () {
+    if (程序滚动中 || !剧情容器可见()) return;
     if (当前向导 && 向导包装 && 向导包装.parentNode === stream) {
       状态.已滚动离开底部 = false;
+      状态.上次剧情顶 = 0;
+      状态.上次剧情底距 = 0;
       jumpBottom.classList.remove('is-on');
       return;
     }
-    const 距底 = stream.scrollHeight - stream.scrollTop - stream.clientHeight;
+    const 距底 = Math.max(0, (stream.scrollHeight || 0) - (stream.scrollTop || 0) - (stream.clientHeight || 0));
+    状态.上次剧情顶 = stream.scrollTop || 0;
+    状态.上次剧情底距 = 距底;
     状态.已滚动离开底部 = 距底 > 120;
     jumpBottom.classList.toggle('is-on', 状态.已滚动离开底部);
   }, { passive: true });
@@ -1673,16 +1703,107 @@ export function 挂载沉浸() {
   }
   function 设手机抽屉(开) { 设更多菜单(false); }
 
+  function 剧情容器可见() {
+    if (已销毁 || 已隐藏 || !状态.显示 || 状态.页 !== '剧情') return false;
+    if (root.getAttribute('data-hidden') === '1') return false;
+    if (streamWrap.classList.contains('is-hide')) return false;
+    if (typeof stream.clientHeight === 'number' && stream.clientHeight <= 0) return false;
+    return true;
+  }
+
+  function 标记程序滚动() {
+    程序滚动中 = true;
+    if (程序滚动RAF && typeof win.cancelAnimationFrame === 'function') {
+      try { win.cancelAnimationFrame(程序滚动RAF); } catch (e) {}
+      程序滚动RAF = 0;
+    }
+    if (typeof win.requestAnimationFrame === 'function') {
+      程序滚动RAF = win.requestAnimationFrame(function () {
+        程序滚动RAF = 0;
+        程序滚动中 = false;
+      });
+    } else {
+      程序滚动中 = false;
+    }
+  }
+
+  function 记录剧情滚动() {
+    if (!剧情容器可见()) return;
+    if (当前向导 && 向导包装 && 向导包装.parentNode === stream) {
+      状态.已滚动离开底部 = false;
+      状态.上次剧情顶 = 0;
+      状态.上次剧情底距 = 0;
+      return;
+    }
+    const sh = stream.scrollHeight || 0;
+    const ch = stream.clientHeight || 0;
+    const st = stream.scrollTop || 0;
+    const 距底 = Math.max(0, sh - st - ch);
+    状态.上次剧情顶 = st;
+    状态.上次剧情底距 = 距底;
+    状态.已滚动离开底部 = 距底 > 120;
+  }
+
+  function 取消滚底帧() {
+    if (滚底RAF && typeof win.cancelAnimationFrame === 'function') {
+      try { win.cancelAnimationFrame(滚底RAF); } catch (e) {}
+      滚底RAF = 0;
+    }
+  }
+
   function 滚到底部(强制) {
     if (!强制 && 当前向导 && 向导包装 && 向导包装.parentNode === stream) {
       状态.已滚动离开底部 = false;
+      状态.上次剧情顶 = 0;
+      状态.上次剧情底距 = 0;
       jumpBottom.classList.remove('is-on');
       return;
     }
     if (!强制 && 状态.已滚动离开底部) return;
-    stream.scrollTop = stream.scrollHeight;
+    取消滚底帧();
+    标记程序滚动();
+    stream.scrollTop = stream.scrollHeight || 0;
     状态.已滚动离开底部 = false;
+    状态.上次剧情底距 = 0;
+    状态.上次剧情顶 = stream.scrollTop || 0;
     jumpBottom.classList.remove('is-on');
+    if (typeof win.requestAnimationFrame === 'function') {
+      滚底RAF = win.requestAnimationFrame(function () {
+        滚底RAF = 0;
+        if (已销毁 || 状态.已滚动离开底部 || !剧情容器可见()) return;
+        标记程序滚动();
+        stream.scrollTop = stream.scrollHeight || 0;
+        状态.上次剧情顶 = stream.scrollTop || 0;
+        状态.上次剧情底距 = 0;
+      });
+    }
+  }
+
+  function 恢复剧情滚动(目标离开, 目标顶) {
+    if (当前向导 && 向导包装 && 向导包装.parentNode === stream) {
+      状态.已滚动离开底部 = false;
+      jumpBottom.classList.remove('is-on');
+      return;
+    }
+    const 离开 = 目标离开 !== undefined ? !!目标离开 : !!状态.已滚动离开底部;
+    if (!离开) { 滚到底部(true); return; }
+    取消滚底帧();
+    const apply = function () {
+      if (已销毁 || !剧情容器可见()) return;
+      const 最大顶 = Math.max(0, (stream.scrollHeight || 0) - (stream.clientHeight || 0));
+      const raw = (目标顶 !== undefined && 目标顶 !== null) ? 目标顶 : (状态.上次剧情顶 !== null ? 状态.上次剧情顶 : 最大顶);
+      const t = Math.min(最大顶, Math.max(0, raw));
+      标记程序滚动();
+      stream.scrollTop = t;
+      状态.上次剧情顶 = t;
+      状态.上次剧情底距 = Math.max(0, (stream.scrollHeight || 0) - t - (stream.clientHeight || 0));
+      状态.已滚动离开底部 = 状态.上次剧情底距 > 120;
+      jumpBottom.classList.toggle('is-on', 状态.已滚动离开底部);
+    };
+    apply();
+    if (typeof win.requestAnimationFrame === 'function') {
+      滚底RAF = win.requestAnimationFrame(function () { 滚底RAF = 0; apply(); });
+    }
   }
 
   function 锁定宿主滚动() {
@@ -1817,6 +1938,39 @@ export function 挂载沉浸() {
     设置骰池块 = 构建暗骰池预览块({ doc, 元素, 清空: 清空节点, 读池, 掷一轮, 订阅骰池, 骰子已开 });
     bd.appendChild(设置骰池块.node);
 
+    const pageSizeRow = 元素('div', 'im-set-row');
+    pageSizeRow.appendChild(元素('span', 'k', '显示楼层数'));
+    const segs = 元素('div', 'im-set-segs');
+    const segBtns = [];
+    function 刷楼数高亮() {
+      segBtns.forEach(function (item) {
+        item.btn.setAttribute('aria-pressed', String(状态.每页楼数 === item.val));
+      });
+    }
+    楼数档位.forEach(function (val) {
+      const b = 元素('button', 'im-set-seg', String(val));
+      b.type = 'button';
+      b.setAttribute('aria-label', '默认显示 ' + val + ' 层消息');
+      b.addEventListener('click', function () {
+        if (状态.每页楼数 === val && 状态.显示楼数 === val) return;
+        状态.每页楼数 = 存每页楼数(win, val);
+        状态.显示楼数 = 状态.每页楼数;
+        刷楼数高亮();
+        待全刷 = true;
+        clearTimeout(刷流计时);
+        if (状态.显示 && !已隐藏 && 状态.页 === '剧情') {
+          待全刷 = false;
+          渲染故事流(交互.读(), true);
+        }
+        交互.轻提示('已切换为默认显示 ' + val + ' 层');
+      });
+      segBtns.push({ val, btn: b });
+      segs.appendChild(b);
+    });
+    刷楼数高亮();
+    pageSizeRow.appendChild(segs);
+    bd.appendChild(pageSizeRow);
+
     const themeRow = 元素('div', 'im-set-row');
     themeRow.appendChild(元素('span', 'k', '日夜主题'));
     const themeToggle = 元素('button', 'im-set-btn', 状态.主题 === 'light' ? '切到夜间' : '切到日间');
@@ -1846,13 +2000,21 @@ export function 挂载沉浸() {
     try {
       const btn = doc.querySelector('#option_regenerate, #regenerate');
       if (btn && typeof btn.click === 'function') {
+        状态.已滚动离开底部 = false;
+        状态.上次剧情底距 = 0;
+        状态.上次剧情顶 = null;
         btn.click();
+        滚到底部(true);
         交互.轻提示('已触发重写');
         return;
       }
       const st = win.SillyTavern && typeof win.SillyTavern.getContext === 'function' ? win.SillyTavern.getContext() : null;
       if (st && typeof st.regenerate === 'function') {
+        状态.已滚动离开底部 = false;
+        状态.上次剧情底距 = 0;
+        状态.上次剧情顶 = null;
         st.regenerate();
+        滚到底部(true);
         交互.轻提示('已触发重写');
         return;
       }
@@ -1881,7 +2043,11 @@ export function 挂载沉浸() {
     if (stSend && typeof stSend.click === 'function') {
       inputEl.value = '';
       调输入高();
+      状态.已滚动离开底部 = false;
+      状态.上次剧情底距 = 0;
+      状态.上次剧情顶 = null;
       try { stSend.click(); } catch (e) { inputEl.value = 文本; 调输入高(); 交互.轻提示('触发发送失败，草稿已保留。'); return; }
+      滚到底部(true);
       交互.轻提示('已发送行动');
     } else {
       inputEl.value = '';
@@ -1906,6 +2072,8 @@ export function 挂载沉浸() {
 
   function 切换页面(页名) {
     if (!全部页签.includes(页名)) 页名 = '剧情';
+    const 原页 = 状态.页;
+    if (原页 === '剧情' && 页名 !== '剧情') 记录剧情滚动();
     状态.页 = 页名;
     存记忆页(win, 页名);
     刷导航高亮();
@@ -1916,7 +2084,7 @@ export function 挂载沉浸() {
     pageHost.classList.toggle('is-hide', 是剧情);
     const s = 交互.读();
     渲染主区(s);
-    if (是剧情) 滚到底部(false);
+    if (是剧情) 恢复剧情滚动();
   }
 
   function 渲染顶栏(s) {
@@ -2566,11 +2734,46 @@ export function 挂载沉浸() {
     return card;
   }
 
-  function 渲染故事流(s, 强制重建, 仅末楼) {
+  function 同步加载更多按钮(hiddenCount) {
+    const first = stream.firstChild;
+    const existingMore = (first && (first.className === 'im-load-more' || (first.classList && first.classList.contains('im-load-more'))))
+      ? first
+      : (stream.querySelector ? stream.querySelector('.im-load-more') : null);
+    if (hiddenCount <= 0) {
+      if (existingMore && existingMore.parentNode) existingMore.parentNode.removeChild(existingMore);
+      return;
+    }
+    const 文案 = '载入更早楼层（剩余 ' + hiddenCount + ' 楼）';
+    if (existingMore) {
+      existingMore.textContent = 文案;
+      return;
+    }
+    const more = 元素('button', 'im-load-more', 文案);
+    more.type = 'button';
+    more.addEventListener('click', function () {
+      const prevH = stream.scrollHeight || 0;
+      const prevTop = stream.scrollTop || 0;
+      状态.显示楼数 += 状态.每页楼数;
+      渲染故事流(交互.读(), true, false, true);
+      const nextTop = Math.max(0, prevTop + ((stream.scrollHeight || 0) - prevH));
+      标记程序滚动();
+      stream.scrollTop = nextTop;
+      状态.上次剧情顶 = nextTop;
+      状态.上次剧情底距 = Math.max(0, (stream.scrollHeight || 0) - nextTop - (stream.clientHeight || 0));
+      状态.已滚动离开底部 = 状态.上次剧情底距 > 120;
+      jumpBottom.classList.toggle('is-on', 状态.已滚动离开底部);
+    });
+    if (stream.firstChild && typeof stream.insertBefore === 'function') stream.insertBefore(more, stream.firstChild);
+    else stream.appendChild(more);
+  }
+
+  function 渲染故事流(s, 强制重建, 仅末楼, 跳过滚位恢复) {
     const allMes = 读楼层列表();
     if (!allMes.length) {
+      上次切片 = [];
       const node = 渲染空态向导卡(s, allMes);
       if (node && node === 向导包装 && node.parentNode === stream) return;
+      标记程序滚动();
       清空节点(stream);
       stream.appendChild(node);
       return;
@@ -2581,73 +2784,124 @@ export function 挂载沉浸() {
     const slice = allMes.slice(startIdx);
     const hiddenCount = startIdx;
 
-    if (强制重建) {
-      let 可见楼 = 0;
-      const 待追加 = [];
-      slice.forEach(function (mesEl) {
-        const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
-        const node = 构建楼层内容(mesEl, s);
-        const 是空 = !node || !node.children || node.children.length === 0;
-        楼层缓存.set(mesEl, { fp, node, 空: 是空 });
-        if (!是空) {
-          待追加.push(node);
-          可见楼 += 1;
+    if (!强制重建 && 上次切片.length > 0 && !当前向导) {
+      const shift = slice.length ? 上次切片.indexOf(slice[0]) : -1;
+      const 重叠长 = shift >= 0 ? (上次切片.length - shift) : 0;
+      let 可增量 = shift >= 0 && 重叠长 > 0 && 重叠长 <= slice.length;
+      if (可增量) {
+        for (let i = 0; i < 重叠长; i++) {
+          if (上次切片[shift + i] !== slice[i]) { 可增量 = false; break; }
         }
-      });
-      if (可见楼 === 0) {
-        const 空态 = 渲染空态向导卡(s, allMes);
-        if (空态 && 空态 === 向导包装 && 空态.parentNode === stream) return;
-        清空节点(stream);
-        stream.appendChild(空态);
-        return;
       }
-      向导已结束 = false;
-      清理内嵌向导();
+      if (可增量) {
+        const curFloors = Array.prototype.slice.call(stream.children).filter(
+          (c) => !节点匹配类(c, 'im-load-more') && !节点匹配类(c, 'im-empty-story') && !节点匹配类(c, 'im-wizard-wrap')
+        );
+        const 有可见旧楼 = curFloors.length > 0;
+        if (有可见旧楼) {
+          let 末尾变了 = false;
+          let 滑出高 = 0;
+          if (shift > 0) {
+            标记程序滚动();
+            for (let i = 0; i < shift; i++) {
+              const hit = 楼层缓存.get(上次切片[i]);
+              if (hit && hit.node && hit.node.parentNode === stream) {
+                滑出高 += (hit.node.offsetHeight || 0);
+                stream.removeChild(hit.node);
+              }
+            }
+          }
+          同步加载更多按钮(hiddenCount);
+
+          const startCheck = (仅末楼 && 重叠长 === slice.length && 重叠长 > 0) ? 重叠长 - 1 : 0;
+          for (let i = startCheck; i < 重叠长; i++) {
+            const mesEl = slice[i];
+            const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
+            const hit = 楼层缓存.get(mesEl);
+            if (hit && hit.fp === fp) continue;
+            const fresh = 构建楼层内容(mesEl, s);
+            const 是空 = !fresh || !fresh.children || fresh.children.length === 0;
+            const prevNode = hit && hit.node;
+            楼层缓存.set(mesEl, { fp, node: fresh, 空: 是空 });
+            if (是空) {
+              if (prevNode && prevNode.parentNode === stream) stream.removeChild(prevNode);
+              continue;
+            }
+            if (prevNode && prevNode.parentNode === stream) {
+              stream.replaceChild(fresh, prevNode);
+              if (i === slice.length - 1) 末尾变了 = true;
+            } else {
+              渲染故事流(s, true);
+              return;
+            }
+          }
+
+          for (let i = 重叠长; i < slice.length; i++) {
+            const mesEl = slice[i];
+            const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
+            const fresh = 构建楼层内容(mesEl, s);
+            const 是空 = !fresh || !fresh.children || fresh.children.length === 0;
+            楼层缓存.set(mesEl, { fp, node: fresh, 空: 是空 });
+            if (!是空) {
+              stream.appendChild(fresh);
+              末尾变了 = true;
+            }
+          }
+
+          上次切片 = slice.slice();
+          const 剩余可见 = Array.prototype.slice.call(stream.children).some(
+            (c) => 节点匹配类(c, 'im-floor')
+          );
+          if (!剩余可见) { 渲染故事流(s, true); return; }
+
+          if (状态.已滚动离开底部) {
+            if (滑出高 > 0) {
+              const adj = Math.max(0, (stream.scrollTop || 0) - 滑出高);
+              标记程序滚动();
+              stream.scrollTop = adj;
+              状态.上次剧情顶 = adj;
+            }
+          } else if (末尾变了) {
+            滚到底部(false);
+          }
+          return;
+        }
+      }
+    }
+
+    const 重建前离开 = 状态.已滚动离开底部;
+    const 活顶 = stream.scrollTop || 0;
+    const 重建前顶 = (剧情容器可见() && (活顶 > 0 || !状态.已滚动离开底部)) ? 活顶 : 状态.上次剧情顶;
+
+    let 可见楼 = 0;
+    const 待追加 = [];
+    slice.forEach(function (mesEl) {
+      const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
+      const node = 构建楼层内容(mesEl, s);
+      const 是空 = !node || !node.children || node.children.length === 0;
+      楼层缓存.set(mesEl, { fp, node, 空: 是空 });
+      if (!是空) {
+        待追加.push(node);
+        可见楼 += 1;
+      }
+    });
+    if (可见楼 === 0) {
+      上次切片 = [];
+      const 空态 = 渲染空态向导卡(s, allMes);
+      if (空态 && 空态 === 向导包装 && 空态.parentNode === stream) return;
+      标记程序滚动();
       清空节点(stream);
-      if (hiddenCount > 0) {
-        const more = 元素('button', 'im-load-more', '载入更早楼层（剩余 ' + hiddenCount + ' 楼）');
-        more.type = 'button';
-        more.addEventListener('click', function () {
-          const prevH = stream.scrollHeight;
-          状态.显示楼数 += 每页楼数;
-          渲染故事流(交互.读(), true);
-          stream.scrollTop = Math.max(0, stream.scrollHeight - prevH);
-        });
-        stream.appendChild(more);
-      }
-      待追加.forEach(function (node) { stream.appendChild(node); });
-      滚到底部(false);
+      stream.appendChild(空态);
       return;
     }
-
-    let 末尾变了 = false;
-    const existingMore = stream.querySelector ? stream.querySelector('.im-load-more') : null;
-    if ((hiddenCount > 0) !== !!existingMore) { 渲染故事流(s, true); return; }
-    if (existingMore) existingMore.textContent = '载入更早楼层（剩余 ' + hiddenCount + ' 楼）';
-
-    const curChildren = Array.prototype.slice.call(stream.children).filter((c) => !c.classList || (!c.classList.contains('im-load-more') && !c.classList.contains('im-empty-story') && !c.classList.contains('im-wizard-wrap')));
-    const 可见切片 = slice.filter(function (mesEl) {
-      const hit = 楼层缓存.get(mesEl);
-      return !(hit && hit.空);
-    });
-    if (curChildren.length !== 可见切片.length) { 渲染故事流(s, true); return; }
-
-    const startCheck = (仅末楼 && 可见切片.length > 0) ? 可见切片.length - 1 : 0;
-    for (let idx = startCheck; idx < 可见切片.length; idx++) {
-      const mesEl = 可见切片[idx];
-      const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
-      const hit = 楼层缓存.get(mesEl);
-      if (hit && hit.fp === fp) continue;
-      const fresh = 构建楼层内容(mesEl, s);
-      const 是空 = !fresh || !fresh.children || fresh.children.length === 0;
-      楼层缓存.set(mesEl, { fp, node: fresh, 空: 是空 });
-      if (是空) { 渲染故事流(s, true); return; }
-      if (curChildren[idx] && curChildren[idx].parentNode === stream) {
-        stream.replaceChild(fresh, curChildren[idx]);
-        if (idx === 可见切片.length - 1) 末尾变了 = true;
-      }
-    }
-    if (末尾变了) 滚到底部(false);
+    向导已结束 = false;
+    清理内嵌向导();
+    标记程序滚动();
+    清空节点(stream);
+    同步加载更多按钮(hiddenCount);
+    待追加.forEach(function (node) { stream.appendChild(node); });
+    上次切片 = slice.slice();
+    if (!跳过滚位恢复) 恢复剧情滚动(重建前离开, 重建前顶);
   }
 
   function 渲染主区(s) {
@@ -2769,6 +3023,8 @@ export function 挂载沉浸() {
 
   function 隐() {
     if (已销毁) return;
+    if (状态.页 === '剧情') 记录剧情滚动();
+    取消滚底帧();
     状态.显示 = false;
     root.setAttribute('data-hidden', '1');
     设手机抽屉(false);
@@ -2794,6 +3050,8 @@ export function 挂载沉浸() {
     if (已销毁) return;
     已隐藏 = !可见;
     if (!可见) {
+      if (状态.页 === '剧情') 记录剧情滚动();
+      取消滚底帧();
       root.setAttribute('data-hidden', '1');
       解绑聊天观察();
       灯箱.关灯箱();
@@ -2884,6 +3142,11 @@ export function 挂载沉浸() {
       if (已销毁) return;
       已销毁 = true;
       解绑聊天观察();
+      取消滚底帧();
+      if (程序滚动RAF && typeof win.cancelAnimationFrame === 'function') {
+        try { win.cancelAnimationFrame(程序滚动RAF); } catch (e) {}
+        程序滚动RAF = 0;
+      }
       clearTimeout(切聊重试计时);
       clearTimeout(消息重试计时);
       try { 取消订阅(); } catch (e) {}

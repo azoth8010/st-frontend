@@ -31,7 +31,7 @@ function 复制(源相对, 目标相对) {
 
 function makeEl(tag) {
   const n = {
-    tagName: String(tag).toUpperCase(), id: '', className: '', title: '', src: '', alt: '', loading: '',
+    tagName: String(tag).toUpperCase(), id: '', _cls: '', title: '', src: '', alt: '', loading: '',
     style: {}, children: [], parentNode: null, _attrs: {}, _h: {}, _text: '',
     classList: {
       _s: new Set(),
@@ -44,6 +44,13 @@ function makeEl(tag) {
       },
     },
     appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    insertBefore(c, ref) {
+      c.parentNode = this;
+      const i = ref ? this.children.indexOf(ref) : -1;
+      if (i >= 0) this.children.splice(i, 0, c);
+      else this.children.push(c);
+      return c;
+    },
     removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); return c; },
     replaceChild(neu, old) { const i = this.children.indexOf(old); if (i >= 0) { neu.parentNode = this; this.children[i] = neu; } return old; },
     remove() { if (this.parentNode) this.parentNode.removeChild(this); },
@@ -61,6 +68,14 @@ function makeEl(tag) {
     getBoundingClientRect() { return { left: 0, top: 0, width: 44, height: 44 }; },
     querySelector() { return null; }, querySelectorAll() { return []; },
   };
+  Object.defineProperty(n, 'className', {
+    get() { return this._cls; },
+    set(v) {
+      this._cls = String(v || '');
+      this.classList._s.clear();
+      this._cls.split(/\s+/).filter(Boolean).forEach((c) => this.classList._s.add(c));
+    },
+  });
   Object.defineProperty(n, 'nodeType', { get() { return 1; } });
   Object.defineProperty(n, 'childNodes', { get() { return this.children; } });
   Object.defineProperty(n, 'textContent', {
@@ -778,7 +793,7 @@ ok('销毁沉浸模式后解绑全部消息事件',
   ok('沉浸模式缓存已知角色名列表并透传解析对白行',
     imSrc.includes('角色名单缓存键') && imSrc.includes('预设名单 || 收集已知角色名'));
   ok('沉浸模式流式期合并为单调度器并仅重算末楼指纹',
-    imSrc.includes('流式活跃截止') && imSrc.includes('渲染故事流(交互.读(), false, true)') && imSrc.includes('仅末楼 && 可见切片.length > 0'));
+    imSrc.includes('流式活跃截止') && imSrc.includes('渲染故事流(交互.读(), false, true)') && imSrc.includes('仅末楼 && 重叠长 === slice.length && 重叠长 > 0'));
   ok('沉浸模式过滤 .mz-var 与「变量结算 · 完成」避免漏进剧情流',
     imSrc.includes("'mz-var'") && imSrc.includes('变量结算'));
   ok('沉浸模式地点名取消单行省略与负左外边距（避免 4 字折行）并加大角色台词字号',
@@ -802,6 +817,98 @@ ok('销毁沉浸模式后解绑全部消息事件',
     !qaSrc.includes('durT = 860'));
   ok('料理图鉴未制作过的原作菜显示「未解锁」标签',
     pagesSrc.includes("元素('span', 'lk', '未解锁')"));
+  ok('沉浸模式移除 .im-floor content-visibility:auto 避免 scrollHeight 跳变导致滚回顶部',
+    !imSrc.includes('content-visibility:auto;contain-intrinsic-size:0 160px;'));
+
+  /* 回归：沉浸楼层分档（5/10/20/50，默认 10）、增量追加不清空旧楼、切页与切模式保位不回顶 */
+  {
+    const 造多楼 = (n) => Array.from({ length: n }, (_, i) => {
+      const m = makeEl('div');
+      m.className = 'mes';
+      m.setAttribute('mesid', String(i + 1));
+      m.setAttribute('is_user', i % 2 === 0 ? 'true' : 'false');
+      const mt = makeEl('div');
+      mt.className = 'mes_text';
+      mt.appendChild(doc.createTextNode('楼层内容 ' + (i + 1)));
+      m.appendChild(mt);
+      m.querySelector = (s) => (s === '.mes_text' ? mt : null);
+      return m;
+    });
+    const list12 = 造多楼(12);
+    chatBox.querySelectorAll = () => list12;
+    globalThis.getVariables = () => ({ stat_data: stat });
+    win.localStorage.removeItem('dmk:immersion:pageSize');
+    const imSc = imMod.挂载沉浸();
+    imSc.显示();
+    imSc.切换页面('剧情');
+    const scRoot = doc.getElementById('dmk-immersion');
+    const scStream = scRoot ? 遍历(scRoot, (n) => String(n.className).includes('im-stream') && !String(n.className).includes('wrap'), [])[0] : null;
+    const floors10 = scStream ? 遍历(scStream, (n) => String(n.className).includes('im-floor'), []) : [];
+    const more10 = scStream ? 遍历(scStream, (n) => n.className === 'im-load-more', [])[0] : null;
+    ok('沉浸模式默认显示 10 层楼并提示剩余 2 楼',
+      imSc.状态.每页楼数 === 10 && floors10.length === 10 && !!more10 && 全文(more10).includes('剩余 2 楼'),
+      { per: imSc.状态.每页楼数, len: floors10.length, more: more10 ? 全文(more10) : null });
+
+    /* 设置弹窗切换楼层分档 5 / 10 / 20 / 50 */
+    const setBtnSc = 遍历(scRoot, (n) => n.tagName === 'BUTTON' && String(n.className).includes('is-set'), [])[0];
+    if (setBtnSc) setBtnSc.click();
+    const segBtns = 遍历(scRoot, (n) => n.className === 'im-set-seg', []);
+    ok('沉浸设置页提供 5 / 10 / 20 / 50 楼层快捷分档且默认选中 10',
+      segBtns.map((b) => b.textContent).join(',') === '5,10,20,50' &&
+      segBtns[1] && segBtns[1].getAttribute('aria-pressed') === 'true',
+      { hasSetBtn: !!setBtnSc, segs: segBtns.map((b) => b.textContent + ':' + b.getAttribute('aria-pressed')) });
+    if (segBtns[0]) segBtns[0].click();
+    const floors5 = scStream ? 遍历(scStream, (n) => String(n.className).includes('im-floor'), []) : [];
+    ok('切换至 5 层后立即生效并写入 localStorage',
+      imSc.状态.每页楼数 === 5 && win.localStorage.getItem('dmk:immersion:pageSize') === '5' && floors5.length === 5);
+    const setXSc = 遍历(scRoot, (n) => n.className === 'im-set-x', [])[0];
+    if (setXSc) setXSc.click();
+
+    /* 新增一条消息走增量追加：旧楼 DOM 节点复用不被清空，且滚到底部不回顶 */
+    scStream.scrollHeight = 1200;
+    scStream.clientHeight = 500;
+    scStream.scrollTop = 700;
+    const keptFloorNode = floors5[floors5.length - 1];
+    const extraM = 造多楼(1)[0];
+    extraM.setAttribute('mesid', '13');
+    extraM.querySelector('.mes_text').children[0].textContent = '最新一楼 13';
+    extraM.querySelector('.mes_text').children[0]._text = '最新一楼 13';
+    list12.push(extraM);
+    imSc.切换页面('剧情');
+    const floorsAfter = 遍历(scStream, (n) => String(n.className).includes('im-floor'), []);
+    ok('新消息追加复用旧楼节点且保持滚在底部（不回顶）',
+      floorsAfter.length === 5 && floorsAfter[floorsAfter.length - 2] === keptFloorNode && scStream.scrollTop === 1200);
+
+    /* 翻看旧楼时切去其他页再回剧情、切原生再切沉浸：恢复原滚动位置而非回顶 0 */
+    scStream.scrollHeight = 1400;
+    scStream.clientHeight = 500;
+    scStream.scrollTop = 320;
+    scStream.dispatchEvent({ type: 'scroll' });
+    imSc.切换页面('背包');
+    scStream.scrollTop = 0;
+    imSc.切换页面('剧情');
+    ok('翻看旧楼时切去其他页再回剧情，恢复原滚动位置而非回顶 0', scStream.scrollTop === 320);
+
+    imSc.隐藏();
+    scStream.scrollTop = 0;
+    imSc.显示();
+    ok('翻看旧楼时切原生再回沉浸，恢复原滚动位置而非回顶 0', scStream.scrollTop === 320);
+
+    /* 在底部状态切页/切模式保持贴底 */
+    scStream.scrollTop = 900;
+    scStream.dispatchEvent({ type: 'scroll' });
+    imSc.切换页面('关系');
+    scStream.scrollTop = 0;
+    imSc.切换页面('剧情');
+    ok('在底部切去其他页再回剧情保持贴底', scStream.scrollTop === 1400);
+    imSc.隐藏();
+    scStream.scrollTop = 0;
+    imSc.显示();
+    ok('在底部切原生再回沉浸保持贴底', scStream.scrollTop === 1400);
+
+    win.localStorage.removeItem('dmk:immersion:pageSize');
+    imSc.销毁();
+  }
 
   chatBox.querySelectorAll = () => [mes0];
   globalThis.getVariables = 原getVars;
