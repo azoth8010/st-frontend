@@ -22,6 +22,41 @@ const 默认 = { enabled: true, faces: 100, count: 16 };
 
 let 已绑定 = false;
 let 观察者 = [];
+let 挂载角色键 = null;
+let 解绑列表 = [];
+let 卸载监听 = null;
+
+function 宿主窗() {
+  try {
+    if (typeof window !== 'undefined' && window.parent && window.parent !== window && window.parent.document) {
+      return window.parent;
+    }
+  } catch (_) {}
+  return typeof window !== 'undefined' ? window : globalThis;
+}
+
+function 读当前角色键(win) {
+  try {
+    const st = win && win.SillyTavern;
+    const ctx = st && typeof st.getContext === 'function' ? st.getContext() : null;
+    if (!ctx) return undefined;
+    if (ctx.groupId != null && ctx.groupId !== '') return 'group:' + String(ctx.groupId);
+    const id = ctx.characterId;
+    if (id === undefined || id === null || id === '') return null;
+    const list = ctx.characters;
+    const ch = Array.isArray(list) ? list[id] : (list && list[id]);
+    if (ch && ch.avatar) return 'char:' + String(ch.avatar);
+    return 'charId:' + String(id);
+  } catch (_) { return undefined; }
+}
+
+function 当前属本卡() {
+  const 当前 = 读当前角色键(宿主窗());
+  if (当前 === undefined) return true;
+  if (!挂载角色键 && 当前) { 挂载角色键 = 当前; return true; }
+  if (!挂载角色键) return true;
+  return 当前 === 挂载角色键;
+}
 
 /* ---------------- 变量 ---------------- */
 
@@ -135,33 +170,69 @@ function 通知() {
   观察者.forEach((fn) => { try { fn(); } catch (_) {} });
 }
 
-/* ---------------- 挂载 ---------------- */
+/* ---------------- 挂载与销毁 ---------------- */
+
+export function 销毁骰子() {
+  解绑列表.forEach((fn) => { try { fn(); } catch (_) {} });
+  解绑列表 = [];
+  if (卸载监听) {
+    try { 卸载监听(); } catch (_) {}
+    卸载监听 = null;
+  }
+  撤注入();
+  挂载角色键 = null;
+  已绑定 = false;
+}
 
 export function 挂载骰子() {
-  if (已绑定) return;
+  if (已绑定) return 销毁骰子;
   已绑定 = true;
+  挂载角色键 = 读当前角色键(宿主窗());
 
-  const 事件 = (typeof tavern_events !== 'undefined' && tavern_events) || window.tavern_events;
+  const win = 宿主窗();
+  const 事件 = (typeof tavern_events !== 'undefined' && tavern_events) || (win && win.tavern_events);
   if (typeof eventOn !== 'function' || !事件) {
     console.warn('[迷宫饭·骰子] 事件不可用，骰池不会自动掷；可手动调用 掷一轮()');
-    return;
+    return 销毁骰子;
   }
 
-  // 玩家发出消息后掷池，赶在本轮生成之前注入
+  function 记解绑(r) {
+    if (r && typeof r.stop === 'function') 解绑列表.push(() => r.stop());
+  }
+
+  // 玩家发出消息后掷池，赶在本轮生成之前注入（仅当位于本角色卡时）
   if (事件.MESSAGE_SENT) {
     try {
       const 首 = typeof eventMakeFirst === 'function' ? eventMakeFirst : eventOn;
-      首(事件.MESSAGE_SENT, function () { 掷一轮(); });
+      记解绑(首(事件.MESSAGE_SENT, function () {
+        if (!当前属本卡()) { 撤注入(); return; }
+        掷一轮();
+      }));
     } catch (e) { console.warn('[迷宫饭·骰子] 绑 MESSAGE_SENT 失败', e); }
   }
 
   // 生成结束撤掉，避免污染下一轮
   if (事件.GENERATION_ENDED) {
-    try { eventOn(事件.GENERATION_ENDED, 撤注入); } catch (_) {}
+    try { 记解绑(eventOn(事件.GENERATION_ENDED, 撤注入)); } catch (_) {}
   }
 
-  // 换档：旧池作废
+  // 换档：旧池作废，并随切卡同步激活态
   if (事件.CHAT_CHANGED) {
-    try { eventOn(事件.CHAT_CHANGED, function () { 撤注入(); 通知(); }); } catch (_) {}
+    try {
+      记解绑(eventOn(事件.CHAT_CHANGED, function () {
+        撤注入();
+        if (当前属本卡()) 通知();
+      }));
+    } catch (_) {}
   }
+
+  const 自身窗 = typeof window !== 'undefined' ? window : win;
+  const 清理 = function () { 销毁骰子(); };
+  try { 自身窗.addEventListener('pagehide', 清理, { once: true }); } catch (_) {}
+  try { 自身窗.addEventListener('unload', 清理, { once: true }); } catch (_) {}
+  卸载监听 = function () {
+    try { 自身窗.removeEventListener('pagehide', 清理); } catch (_) {}
+    try { 自身窗.removeEventListener('unload', 清理); } catch (_) {}
+  };
+  return 销毁骰子;
 }

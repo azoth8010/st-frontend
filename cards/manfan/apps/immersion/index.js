@@ -930,7 +930,7 @@ const 布局样式 = `
   .im-bubble-npc{padding:14px 20px 12px 24px}
   .im-bubble-user{max-width:82%;padding:10px 16px}
 
-  /* 保持单行输入条：紧致不折行、不出现竖向滚动条箭头 */
+  /* 手机端输入条：单行起手、多行自增高度且可滚动（避免扎营/投掷追加换行被裁切） */
   .im-composer{padding:6px 6px;gap:5px;clip-path:none}
   .im-comp-right{gap:4px}
   .im-comp-ico{width:30px;height:30px;flex:0 0 30px;padding:0}
@@ -938,8 +938,8 @@ const 布局样式 = `
   .im-regen-btn{padding:6px 8px;font-size:11.5px;gap:3px}
   .im-regen-btn svg{width:12px;height:12px}
   .im-input{
-    height:34px;min-height:34px;max-height:34px;padding:6px 4px;
-    font-size:13.5px;line-height:22px;overflow:hidden;white-space:nowrap;
+    height:auto;min-height:34px;max-height:84px;padding:6px 4px;
+    font-size:13.5px;line-height:20px;overflow-y:auto;white-space:pre-wrap;resize:none;
   }
   .im-send{padding:7px 10px;font-size:12px;letter-spacing:.06em}
   .im-bnav{display:grid}
@@ -1458,6 +1458,11 @@ export function 挂载沉浸() {
   stream.setAttribute('role', 'log');
   stream.setAttribute('aria-live', 'polite');
   stream.addEventListener('scroll', function () {
+    if (当前向导 && 向导包装 && 向导包装.parentNode === stream) {
+      状态.已滚动离开底部 = false;
+      jumpBottom.classList.remove('is-on');
+      return;
+    }
     const 距底 = stream.scrollHeight - stream.scrollTop - stream.clientHeight;
     状态.已滚动离开底部 = 距底 > 120;
     jumpBottom.classList.toggle('is-on', 状态.已滚动离开底部);
@@ -1489,6 +1494,14 @@ export function 挂载沉浸() {
   inputEl.rows = 1;
   inputEl.placeholder = '输入你的行动…';
   inputEl.setAttribute('aria-label', '输入你的行动');
+  function 调输入高() {
+    try {
+      inputEl.style.height = 'auto';
+      const sh = inputEl.scrollHeight || 0;
+      if (sh > 0) inputEl.style.height = Math.min(84, Math.max(34, sh)) + 'px';
+    } catch (e) {}
+  }
+  inputEl.addEventListener('input', 调输入高);
   inputEl.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
@@ -1503,6 +1516,7 @@ export function 挂载沉浸() {
   function 填入沉浸输入(文本, 提示) {
     const 现有 = String(inputEl.value || '').replace(/\s+$/, '');
     inputEl.value = 现有 ? 现有 + '\n' + 文本 : 文本;
+    调输入高();
     try { inputEl.focus(); } catch (e) {}
     try { inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length); } catch (e) {}
     交互.轻提示(提示 || '已填进输入框');
@@ -1636,6 +1650,11 @@ export function 挂载沉浸() {
   function 设手机抽屉(开) { 设更多菜单(false); }
 
   function 滚到底部(强制) {
+    if (!强制 && 当前向导 && 向导包装 && 向导包装.parentNode === stream) {
+      状态.已滚动离开底部 = false;
+      jumpBottom.classList.remove('is-on');
+      return;
+    }
     if (!强制 && 状态.已滚动离开底部) return;
     stream.scrollTop = stream.scrollHeight;
     状态.已滚动离开底部 = false;
@@ -1837,10 +1856,12 @@ export function 挂载沉浸() {
     } catch (e) {}
     if (stSend && typeof stSend.click === 'function') {
       inputEl.value = '';
-      try { stSend.click(); } catch (e) { inputEl.value = 文本; 交互.轻提示('触发发送失败，草稿已保留。'); return; }
+      调输入高();
+      try { stSend.click(); } catch (e) { inputEl.value = 文本; 调输入高(); 交互.轻提示('触发发送失败，草稿已保留。'); return; }
       交互.轻提示('已发送行动');
     } else {
       inputEl.value = '';
+      调输入高();
       交互.轻提示('已填入酒馆输入框，请切回原生模式手动发送。');
     }
   }
@@ -2438,7 +2459,7 @@ export function 挂载沉浸() {
     mount.addEventListener('setup:done', function () {
       向导已结束 = true;
       交互.轻提示('建档已完成，正在开启第一段剧情…');
-      try { 交互.刷新(); } catch (e) {}
+      刷新全部(true);
       调度刷新故事(true);
     });
     wrap.appendChild(mount);
@@ -2456,6 +2477,8 @@ export function 挂载沉浸() {
       向导重试次数 = 0;
       clearTimeout(向导轮询计时);
       向导轮询计时 = 0;
+      状态.已滚动离开底部 = false;
+      jumpBottom.classList.remove('is-on');
       return wrap;
     } catch (e) {
       console.warn('[迷宫饭·沉浸] 内嵌建档挂载失败，回退原生入口', e && e.message);

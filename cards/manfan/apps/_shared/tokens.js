@@ -5,7 +5,7 @@ export const 样式Token = `/* =================================================
    来源：v5 定案；默认日间（去黄、清透冷象牙素纸），[data-theme="dark"] 为深石青蓝洗底。
    规则：组件只读本文件定义的语义变量；仅把 data-theme 挂在浮层根，不污染宿主。
    ============================================================ */
-:root {
+#dmk-root, [data-dmk-tokens] {
   --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",Georgia,serif;
   --sans:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
 
@@ -73,7 +73,7 @@ export const 样式Token = `/* =================================================
   --scrim:rgba(20,22,24,.36);
 }
 
-[data-theme="dark"] {
+#dmk-root[data-theme="dark"], [data-dmk-tokens][data-theme="dark"] {
   /* 夜间：斑驳深石青蓝墨水洗底 */
   --veil:radial-gradient(ellipse at 18% 12%,rgba(28,50,58,.93) 0%,rgba(16,25,30,.95) 55%,rgba(12,16,20,.97) 100%);
   --canvas:#162228;
@@ -114,12 +114,16 @@ export const 样式Token = `/* =================================================
   --panel-shadow:0 18px 40px -16px rgba(0,0,0,.62);
 }
 
-:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+#dmk-root :where(button, a, input, select, textarea, [tabindex]):focus-visible,
+[data-dmk-tokens] :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline:2px solid var(--focus-ring);
   outline-offset:2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; }
+  #dmk-root *, #dmk-root *::before, #dmk-root *::after,
+  [data-dmk-tokens] *, [data-dmk-tokens] *::before, [data-dmk-tokens] *::after {
+    animation-duration:.01ms !important; transition-duration:.01ms !important;
+  }
 }
 `;

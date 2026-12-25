@@ -763,6 +763,59 @@ ok('销毁沉浸模式后解绑全部消息事件',
     im3Text.includes('建档已完成') && !im3Text.includes('查看首楼（原生）'));
   im3.销毁();
 
+  /* P0/P1 回归：tokens 收敛、手机多行输入、setup:done 不报错、内嵌向导滚顶不弹 jumpBottom、dice 切卡隔离与销毁 */
+  const imSrc = fs.readFileSync(path.join(TMP, 'apps', 'immersion', 'index.mjs'), 'utf8');
+  ok('tokens 收敛到 #dmk-root，不定义全局 :root 与裸通配动画覆盖',
+    仓库侧令牌.includes('#dmk-root, [data-dmk-tokens]') &&
+    !仓库侧令牌.includes(':root {') &&
+    !仓库侧令牌.includes('\n  *, *::before, *::after'));
+  ok('沉浸模式 setup:done 改为调用 刷新全部(true)，不再调不存在的 交互.刷新',
+    !imSrc.includes('交互.刷新(') && imSrc.includes('刷新全部(true)'));
+  ok('手机端沉浸输入框支持多行自增与滚动（不锁死单行裁切）',
+    imSrc.includes('max-height:84px') && imSrc.includes('overflow-y:auto') && !imSrc.includes('max-height:34px'));
+
+  chatBox.querySelectorAll = () => [mes0];
+  globalThis.getVariables = 原getVars;
+  const imWiz = imMod.挂载沉浸();
+  imWiz.显示();
+  imWiz.切换页面('剧情');
+  const imWizRoot = doc.getElementById('dmk-immersion');
+  const wizStream = imWizRoot ? 遍历(imWizRoot, (n) => String(n.className).includes('im-stream'), [])[0] : null;
+  const wizJump = imWizRoot ? 遍历(imWizRoot, (n) => String(n.className).includes('im-jump-bottom'), [])[0] : null;
+  if (wizStream) {
+    wizStream.scrollHeight = 1600;
+    wizStream.clientHeight = 600;
+    wizStream.scrollTop = 40;
+    wizStream.dispatchEvent({ type: 'scroll' });
+  }
+  ok('内嵌向导在顶部滚动时不显示「回到最新 ↓」浮条', !!wizJump && !wizJump.classList.contains('is-on'));
+  const wizHost = imWizRoot ? 遍历(imWizRoot, (n) => String(n.className).includes('im-wizard-host'), [])[0] : null;
+  let doneThrew = false;
+  try { if (wizHost) wizHost.dispatchEvent({ type: 'setup:done' }); } catch (e) { doneThrew = true; }
+  ok('触发内嵌向导 setup:done 回调不抛错', !doneThrew);
+  imWiz.销毁();
+
+  const diceMod = await import(pathToFileURL(path.join(TMP, 'dice.mjs')).href);
+  let injectCount = 0;
+  let uninjectCount = 0;
+  globalThis.injectPrompts = () => { injectCount += 1; };
+  globalThis.uninjectPrompts = () => { uninjectCount += 1; };
+  globalThis.insertOrAssignVariables = () => {};
+  win.tavern_events.MESSAGE_SENT = 'message_sent';
+  模拟上下文.characterId = 0;
+  diceMod.销毁骰子();
+  diceMod.挂载骰子();
+  (模拟ST事件['message_sent'] || []).forEach((fn) => fn());
+  const hitOwn = injectCount;
+  模拟上下文.characterId = 1;
+  (模拟ST事件['chat_changed'] || []).forEach((fn) => fn());
+  (模拟ST事件['message_sent'] || []).forEach((fn) => fn());
+  const hitOther = injectCount - hitOwn;
+  diceMod.销毁骰子();
+  ok('dice.js 本卡发消息正常注入、切到别的角色卡后不跨卡注入', hitOwn === 1 && hitOther === 0, [hitOwn, hitOther]);
+  ok('销毁骰子() 完整解绑 MESSAGE_SENT 并撤注入', (模拟ST事件['message_sent'] || []).length === 0 && uninjectCount >= 1);
+  模拟上下文.characterId = 0;
+
   delete win.__DMK_SETUP_LOADER__;
   chatBox.querySelectorAll = 原qsa;
   globalThis.getVariables = 原getVars;

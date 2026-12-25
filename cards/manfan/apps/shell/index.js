@@ -15,7 +15,7 @@
 
 import { 样式Token } from '../_shared/tokens.js';
 import * as 交互 from '../_shared/interaction.js';
-import { 骰子已开, 设骰子开关, 挂载骰子, 读池, 掷一轮, 订阅骰池 } from '../../dice.js';
+import { 骰子已开, 设骰子开关, 挂载骰子, 销毁骰子, 读池, 掷一轮, 订阅骰池 } from '../../dice.js';
 import { 销毁快掷弹窗, 构建暗骰池预览块, 挂载宿主快捷入口, 卸载宿主快捷入口 } from '../_shared/quick-actions.js';
 import { 主页表, 页面样式, 创建页面渲染器, 创建灯箱控制器 } from '../_shared/pages.js';
 
@@ -719,6 +719,7 @@ export function 挂载() {
       try { 自身窗.removeEventListener('unload', 卸载处理); } catch (e) { /* 忽略 */ }
       灯箱.关灯箱();
       关设置();
+      销毁骰子();
       卸载宿主快捷入口(win, doc);
       try {
         const 提示 = doc.querySelector('.dmk-toast');
