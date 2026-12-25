@@ -958,10 +958,23 @@ function 宿主() {
 function 挂载字体(doc) {
   try {
     if (doc.getElementById(字体样式ID)) return;
+    const hosts = [
+      'https://testingcf.jsdelivr.net/npm/',
+      'https://gcore.jsdelivr.net/npm/',
+      'https://cdn.jsdelivr.net/npm/',
+      'https://fastly.jsdelivr.net/npm/',
+    ];
+    const pkg = '@fontsource/crimson-pro@5.2.5/700.css';
+    let idx = 0;
     const link = doc.createElement('link');
     link.id = 字体样式ID;
     link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,600;0,700;1,700&family=Noto+Serif+SC:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap';
+    link.href = hosts[0] + pkg;
+    link.addEventListener('error', function () {
+      idx += 1;
+      if (idx < hosts.length) link.href = hosts[idx] + pkg;
+      else if (link.parentNode) link.parentNode.removeChild(link);
+    });
     (doc.head || doc.documentElement).appendChild(link);
   } catch (e) { /* 离线自动回退系统衬线 */ }
 }
@@ -1083,12 +1096,19 @@ const 跳过子选择器 = [
   'pre', 'iframe', 'style', 'script', 'textarea', 'noscript',
 ].concat(跳过类名列表.flatMap((c) => ['.' + c, '.custom-' + c])).join(', ');
 
+let 角色名单缓存键 = '';
+let 角色名单缓存值 = [];
+
 function 收集已知角色名(人物表, 在场表) {
+  const 键 = (人物表 ? Object.keys(人物表).join('\x01') : '') + '\x02' + (在场表 ? Object.keys(在场表).join('\x01') : '');
+  if (角色名单缓存值.length && 键 === 角色名单缓存键) return 角色名单缓存值;
   const 集合 = new Set();
   Object.keys(角色slug || {}).forEach((k) => { if (k) 集合.add(k); });
   if (人物表) Object.keys(人物表).forEach((k) => { if (k) 集合.add(k); });
   if (在场表) Object.keys(在场表).forEach((k) => { if (k) 集合.add(k); });
-  return Array.from(集合).sort((a, b) => b.length - a.length);
+  角色名单缓存键 = 键;
+  角色名单缓存值 = Array.from(集合).sort((a, b) => b.length - a.length);
+  return 角色名单缓存值;
 }
 
 function 查最早角色名(片段, 名单, 最大偏移) {
@@ -1108,14 +1128,14 @@ function 查最早角色名(片段, 名单, 最大偏移) {
   return 命中;
 }
 
-function 解析对白行(line, 人物表, 在场表) {
+function 解析对白行(line, 人物表, 在场表, 预设名单) {
   const t = String(line || '').trim();
   if (!t) return null;
   const m1 = t.match(对白正则);
   if (m1 && 是已知角色(m1[1], 人物表, 在场表)) {
     return { speaker: m1[1], content: m1[2], mixed: false };
   }
-  const 名单 = 收集已知角色名(人物表, 在场表);
+  const 名单 = 预设名单 || 收集已知角色名(人物表, 在场表);
   if (!名单.length) return null;
 
   const openRe = /[「『“"]/;
@@ -1283,6 +1303,7 @@ export function 挂载沉浸() {
   let 刷流RAF = 0;
   let 流式计时 = 0;
   let 流式上次执行 = 0;
+  let 流式活跃截止 = 0;
   let 待全刷 = false;
   let 切聊解绑 = null;
   let 切聊重试计时 = 0;
@@ -2280,8 +2301,9 @@ export function 挂载沉浸() {
     return wrap;
   }
 
-  function 解析文本行(text, outArr, s) {
+  function 解析文本行(text, outArr, s, 角色名单) {
     const lines = String(text || '').split(/\n+/);
+    const 名单 = 角色名单 || 收集已知角色名(s.人物, s.在场);
     let narrBuf = [];
     function 冲刷旁白() {
       const clean = narrBuf.map((x) => x.trim()).filter(Boolean).join('\n');
@@ -2296,7 +2318,7 @@ export function 挂载沉浸() {
     lines.forEach(function (raw) {
       const t = raw.trim();
       if (!t || 是代码提示文本(t)) return;
-      const dlg = 解析对白行(t, s.人物, s.在场);
+      const dlg = 解析对白行(t, s.人物, s.在场, 名单);
       if (dlg) {
         冲刷旁白();
         outArr.push(创建NPC对白(dlg.speaker, dlg.content, dlg.mixed));
@@ -2319,6 +2341,7 @@ export function 挂载沉浸() {
       return floor;
     }
 
+    const 角色名单 = 收集已知角色名(s.人物, s.在场);
     const blocks = [];
     let 跳过代码 = false;
     let inlineNarr = null;
@@ -2337,8 +2360,8 @@ export function 挂载沉浸() {
         const txt = String(node.textContent || '');
         if (!txt.trim()) return;
         if (是代码提示文本(txt)) { 跳过代码 = true; return; }
-        const hasDlg = txt.split(/\n+/).some((l) => !!解析对白行(l, s.人物, s.在场));
-        if (hasDlg) { 结束旁白(); 解析文本行(txt, blocks, s); }
+        const hasDlg = txt.split(/\n+/).some((l) => !!解析对白行(l, s.人物, s.在场, 角色名单));
+        if (hasDlg) { 结束旁白(); 解析文本行(txt, blocks, s, 角色名单); }
         else 确保旁白().appendChild(元素('p', 'im-narr', txt.trim()));
         return;
       }
@@ -2373,7 +2396,7 @@ export function 挂载沉浸() {
           if (!raw) return;
           if (是代码提示文本(raw)) { 跳过代码 = true; return; }
           结束旁白();
-          解析文本行(raw, blocks, s);
+          解析文本行(raw, blocks, s, 角色名单);
           return;
         }
         Array.prototype.forEach.call(node.childNodes || [], 遍历节点);
@@ -2540,7 +2563,7 @@ export function 挂载沉浸() {
     return card;
   }
 
-  function 渲染故事流(s, 强制重建) {
+  function 渲染故事流(s, 强制重建, 仅末楼) {
     const allMes = 读楼层列表();
     if (!allMes.length) {
       const node = 渲染空态向导卡(s, allMes);
@@ -2606,10 +2629,12 @@ export function 挂载沉浸() {
     });
     if (curChildren.length !== 可见切片.length) { 渲染故事流(s, true); return; }
 
-    可见切片.forEach(function (mesEl, idx) {
+    const startCheck = (仅末楼 && 可见切片.length > 0) ? 可见切片.length - 1 : 0;
+    for (let idx = startCheck; idx < 可见切片.length; idx++) {
+      const mesEl = 可见切片[idx];
       const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
       const hit = 楼层缓存.get(mesEl);
-      if (hit && hit.fp === fp) return;
+      if (hit && hit.fp === fp) continue;
       const fresh = 构建楼层内容(mesEl, s);
       const 是空 = !fresh || !fresh.children || fresh.children.length === 0;
       楼层缓存.set(mesEl, { fp, node: fresh, 空: 是空 });
@@ -2618,7 +2643,7 @@ export function 挂载沉浸() {
         stream.replaceChild(fresh, curChildren[idx]);
         if (idx === 可见切片.length - 1) 末尾变了 = true;
       }
-    });
+    }
     if (末尾变了) 滚到底部(false);
   }
 
@@ -2660,12 +2685,14 @@ export function 挂载沉浸() {
   function 调度流式刷新() {
     if (已销毁 || 已隐藏 || !状态.显示 || 状态.页 !== '剧情') return;
     const now = Date.now();
+    流式活跃截止 = now + 700;
+    clearTimeout(刷流计时);
     const 距上次 = now - 流式上次执行;
     const 执行 = function () {
       流式计时 = 0;
       流式上次执行 = Date.now();
       if (已销毁 || 已隐藏 || !状态.显示 || 状态.页 !== '剧情') return;
-      渲染故事流(交互.读(), false);
+      渲染故事流(交互.读(), false, true);
     };
     if (距上次 >= 300) {
       clearTimeout(流式计时);
@@ -2677,6 +2704,10 @@ export function 挂载沉浸() {
 
   function 调度刷新故事(全刷) {
     if (全刷) 待全刷 = true;
+    if (!全刷 && Date.now() < 流式活跃截止) {
+      调度流式刷新();
+      return;
+    }
     clearTimeout(刷流计时);
     刷流计时 = setTimeout(function () {
       if (已销毁 || 已隐藏 || !状态.显示 || 状态.页 !== '剧情') return;
@@ -2684,7 +2715,7 @@ export function 挂载沉浸() {
         刷流RAF = 0;
         const f = 待全刷;
         待全刷 = false;
-        渲染故事流(交互.读(), f);
+        渲染故事流(交互.读(), f, false);
       };
       if (typeof win.requestAnimationFrame === 'function') {
         if (刷流RAF) win.cancelAnimationFrame(刷流RAF);
@@ -2698,7 +2729,10 @@ export function 挂载沉浸() {
     const chat = doc.querySelector('#chat');
     if (!chat) return;
     try {
-      聊天观察器 = new MutationObserver(function () { 调度刷新故事(false); });
+      聊天观察器 = new MutationObserver(function () {
+        if (Date.now() < 流式活跃截止) 调度流式刷新();
+        else 调度刷新故事(false);
+      });
       聊天观察器.observe(chat, { childList: true, subtree: true, characterData: true });
     } catch (e) {}
   }

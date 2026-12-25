@@ -773,6 +773,12 @@ ok('销毁沉浸模式后解绑全部消息事件',
     !imSrc.includes('交互.刷新(') && imSrc.includes('刷新全部(true)'));
   ok('手机端沉浸输入框支持多行自增与滚动（不锁死单行裁切）',
     imSrc.includes('max-height:84px') && imSrc.includes('overflow-y:auto') && !imSrc.includes('max-height:34px'));
+  ok('沉浸模式移除 Google Fonts 直连，改用多源 @fontsource 降级',
+    !imSrc.includes('fonts.googleapis.com') && imSrc.includes('@fontsource/crimson-pro'));
+  ok('沉浸模式缓存已知角色名列表并透传解析对白行',
+    imSrc.includes('角色名单缓存键') && imSrc.includes('预设名单 || 收集已知角色名'));
+  ok('沉浸模式流式期合并为单调度器并仅重算末楼指纹',
+    imSrc.includes('流式活跃截止') && imSrc.includes('渲染故事流(交互.读(), false, true)') && imSrc.includes('仅末楼 && 可见切片.length > 0'));
 
   chatBox.querySelectorAll = () => [mes0];
   globalThis.getVariables = 原getVars;
