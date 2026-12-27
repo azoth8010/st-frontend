@@ -15,6 +15,7 @@ import { 图床, 取图地址 } from '../../map-config.js';
 export const LOCAL_PREFIX = '/user/files/manfan/';
 export const LOCAL_KEY = 'dmk:localPack';
 export const IMG_CACHE_KEY = 'dmk:imgCache';
+export const AUTO_UPDATE_KEY = 'dmk:autoUpdate';
 export const IDB_NAME = 'dmk-asset-cache-v1';
 export const IDB_VER = 1;
 export const MAX_IMG_CACHE = 200;
@@ -88,6 +89,14 @@ export function 读图片缓存开关(win) {
 
 export function 设图片缓存开关(win, on) {
   return 写存储(win, IMG_CACHE_KEY, on ? '1' : '0');
+}
+
+export function 读自动更新开关(win) {
+  return 读存储(win, AUTO_UPDATE_KEY, '0') === '1';
+}
+
+export function 设自动更新开关(win, on) {
+  return 写存储(win, AUTO_UPDATE_KEY, on ? '1' : '0');
 }
 
 function 取宿主Fetch(win) {
@@ -203,13 +212,67 @@ async function 读缓存图(key, win) {
   });
 }
 
+function 纯JS_SHA256(bytes) {
+  const src = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const K = new Uint32Array([
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
+  ]);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  const len = src.length;
+  const bitLen = len * 8;
+  const paddedLen = Math.ceil((len + 9) / 64) * 64;
+  const buf = new Uint8Array(paddedLen);
+  buf.set(src);
+  buf[len] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+  dv.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+  let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+  let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+  const w = new Uint32Array(64);
+  for (let i = 0; i < paddedLen; i += 64) {
+    for (let j = 0; j < 16; j++) w[j] = dv.getUint32(i + j * 4, false);
+    for (let j = 16; j < 64; j++) {
+      const s0 = rotr(w[j - 15], 7) ^ rotr(w[j - 15], 18) ^ (w[j - 15] >>> 3);
+      const s1 = rotr(w[j - 2], 17) ^ rotr(w[j - 2], 19) ^ (w[j - 2] >>> 10);
+      w[j] = (w[j - 16] + s0 + w[j - 7] + s1) >>> 0;
+    }
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (let j = 0; j < 64; j++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + K[j] + w[j]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0;
+      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+  }
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map((x) => x.toString(16).padStart(8, '0')).join('');
+}
+
 async function 计算BlobSHA256(buf, win) {
   try {
     const w = 取宿主(win);
     const subtle = (w && w.crypto && w.crypto.subtle) || (typeof crypto !== 'undefined' && crypto.subtle);
-    if (!subtle || typeof subtle.digest !== 'function') return null;
-    const dig = await subtle.digest('SHA-256', buf);
-    return Array.from(new Uint8Array(dig)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (subtle && typeof subtle.digest === 'function') {
+      const dig = await subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(dig)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+  } catch (e) { /* 退回纯 JS */ }
+  try {
+    return 纯JS_SHA256(buf);
   } catch (e) {
     return null;
   }
@@ -601,6 +664,8 @@ async function 拉取清单(repo, win) {
           sha256: String(art.sha256).toLowerCase(),
           bytes: Number(art.bytes) || 0,
           builtAt: Number(json.builtAt) || 0,
+          file: String(art.file || 'dist/manfan.bundle.js'),
+          hostObj: h,
           host: h.prefix,
         };
       }
@@ -613,7 +678,18 @@ async function 拉取清单(repo, win) {
   if (!valid.length) return null;
   valid.sort((a, b) => (b.builtAt - a.builtAt) || (a.idx - b.idx));
   const best = valid[0];
-  return { version: best.version, sha256: best.sha256, bytes: best.bytes, builtAt: best.builtAt, host: best.host };
+  const freshHosts = valid
+    .filter((r) => r.sha256 === best.sha256 && r.builtAt === best.builtAt)
+    .map((r) => r.hostObj);
+  return {
+    version: best.version,
+    sha256: best.sha256,
+    bytes: best.bytes,
+    builtAt: best.builtAt,
+    file: best.file,
+    host: best.host,
+    freshHosts,
+  };
 }
 
 export async function 检查远端更新(win) {
@@ -637,10 +713,86 @@ export async function 检查远端更新(win) {
       localSource: loc ? String(loc.source || '') : '',
       remoteVersion: rem ? (rem.version || '未知') : '—',
       remoteSha: rem ? rem.sha256.slice(0, 7) : '—',
+      remoteFullSha: rem ? rem.sha256 : '',
+      remoteBytes: rem ? rem.bytes : 0,
+      remoteBuiltAt: rem ? rem.builtAt : 0,
+      remoteFile: rem ? rem.file : 'dist/manfan.bundle.js',
+      freshHosts: rem ? rem.freshHosts : [],
       status,
     });
   }
   return { ok: items.some((x) => x.status !== 'unreachable'), items };
+}
+
+export async function 写缓存脚本包(rec, win) {
+  const db = await 开库(win);
+  if (!db || !rec || !rec.key || !rec.bytes) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction('bundles', 'readwrite');
+      tx.objectStore('bundles').put(rec);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (e) {
+      resolve(false);
+    }
+  });
+}
+
+export async function 升级远端脚本(win, items) {
+  const w = 取宿主(win);
+  const fetchFn = 取宿主Fetch(w);
+  if (!fetchFn) return { ok: false, updated: 0, failed: 0, results: [], error: '当前环境无 fetch' };
+  const list = Array.isArray(items) ? items : (await 检查远端更新(w)).items;
+  const targets = list.filter((it) => it && it.status === 'update' && it.remoteFullSha && it.remoteBytes > 0);
+  if (!targets.length) return { ok: true, updated: 0, failed: 0, results: [] };
+
+  let updated = 0;
+  let failed = 0;
+  const results = [];
+  for (const it of targets) {
+    const seen = new Set();
+    const hosts = [];
+    const add = (h) => { if (h && !seen.has(h.prefix)) { seen.add(h.prefix); hosts.push(h); } };
+    if (Array.isArray(it.freshHosts)) it.freshHosts.forEach(add);
+    MANIFEST_HOSTS.forEach(add);
+    const rel = it.remoteFile || 'dist/manfan.bundle.js';
+    let 成了 = false;
+    for (const h of hosts) {
+      const url = h.raw
+        ? `${h.prefix}${it.repo}/main/${rel}?t=${Date.now()}`
+        : `${h.prefix}${it.repo}@main/${rel}?t=${Date.now()}`;
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : 0;
+      try {
+        const res = await fetchFn(url, { cache: 'no-store', credentials: 'omit', signal: ctrl ? ctrl.signal : undefined });
+        clearTimeout(timer);
+        if (!res || !res.ok) continue;
+        const u8 = new Uint8Array(await res.arrayBuffer());
+        if (u8.byteLength !== it.remoteBytes) continue;
+        const gotSha = await 计算BlobSHA256(u8, w);
+        if (!gotSha || gotSha !== it.remoteFullSha.toLowerCase()) continue;
+        const saved = await 写缓存脚本包({
+          key: it.repo,
+          version: it.remoteVersion,
+          sha256: gotSha,
+          builtAt: it.remoteBuiltAt || 0,
+          bytes: u8,
+          at: Date.now(),
+        }, w);
+        if (saved) {
+          成了 = true;
+          break;
+        }
+      } catch (e) {
+        clearTimeout(timer);
+      }
+    }
+    if (成了) updated += 1;
+    else failed += 1;
+    results.push({ repo: it.repo, label: it.label, ok: 成了, version: it.remoteVersion, sha: it.remoteSha });
+  }
+  return { ok: failed === 0, updated, failed, results };
 }
 
 export async function 清空离线缓存(win) {
@@ -685,22 +837,34 @@ export function 构建离线与更新块({ doc, 元素, 提示, win }) {
   hd.appendChild(title);
 
   const btnStyle = 'min-height:28px;padding:4px 10px;border:1px solid var(--hairline-strong,var(--im-outline,rgba(128,128,128,.45)));background:transparent;color:inherit;font-size:12px;line-height:1.2;cursor:pointer;white-space:nowrap;flex:0 0 auto;';
+  const hdBtns = 元素('div', 'dmk-ar-hd-btns');
+  hdBtns.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;';
+  const upgradeBtn = 元素('button', 'dmk-ar-btn dmk-ar-upgrade', '升级到最新版');
+  upgradeBtn.type = 'button';
+  upgradeBtn.style.cssText = btnStyle + 'display:none;border-color:var(--ok,var(--im-ok,#2b6b3e));color:var(--ok,var(--im-ok,#2b6b3e));';
   const updBtn = 元素('button', 'dmk-ar-btn', '检查更新');
   updBtn.type = 'button';
   updBtn.style.cssText = btnStyle;
-  hd.appendChild(updBtn);
+  hdBtns.appendChild(upgradeBtn);
+  hdBtns.appendChild(updBtn);
+  hd.appendChild(hdBtns);
   box.appendChild(hd);
 
   // 当前已加载版本摘要
   const verInfo = 元素('div', 'dmk-ar-vers');
   verInfo.style.cssText = 'display:flex;flex-direction:column;gap:2px;font-size:11px;opacity:.82;line-height:1.5;';
   const locals = (w && w.__DMK_VERSIONS__) || {};
+  let 最近清单项 = null;
   const 绘版本 = (items) => {
     while (verInfo.firstChild) verInfo.removeChild(verInfo.firstChild);
     if (items && items.length) {
+      const autoOn = 读自动更新开关(w);
       items.forEach((it) => {
         const tag = it.status === 'latest' ? '已最新'
-          : it.status === 'update' ? `有新版 ${it.remoteVersion} (${it.remoteSha})，刷新生效`
+          : it.status === 'update'
+            ? (autoOn
+              ? `有新版 ${it.remoteVersion} (${it.remoteSha})，刷新生效`
+              : `有新版 ${it.remoteVersion} (${it.remoteSha})，点「升级到最新版」写入`)
             : it.status === 'unknown-local' ? `远端 ${it.remoteVersion} (${it.remoteSha})`
               : '远端不可达';
         const line = 元素('div', null, `${it.label}：${it.localVersion} (${it.localSha}) · ${tag}`);
@@ -724,14 +888,44 @@ export function 构建离线与更新块({ doc, 元素, 提示, win }) {
     updBtn.textContent = '检查中…';
     try {
       const res = await 检查远端更新(w);
+      最近清单项 = res.items;
       绘版本(res.items);
       const hasUpd = res.items.some((x) => x.status === 'update');
+      upgradeBtn.style.display = hasUpd ? 'inline-flex' : 'none';
       if (typeof 提示 === 'function') {
-        提示(hasUpd ? '发现组件新版本，刷新页面即可验证切换' : (res.ok ? '已核对远端清单' : '远端清单暂不可达'));
+        提示(hasUpd
+          ? (读自动更新开关(w) ? '发现组件新版本，点「升级到最新版」或刷新页面即可切换' : '发现组件新版本，点「升级到最新版」后刷新生效')
+          : (res.ok ? '已核对远端清单' : '远端清单暂不可达'));
       }
     } finally {
       updBtn.disabled = false;
       updBtn.textContent = '检查更新';
+    }
+  });
+
+  upgradeBtn.addEventListener('click', async () => {
+    upgradeBtn.disabled = true;
+    updBtn.disabled = true;
+    upgradeBtn.textContent = '升级中…';
+    try {
+      const r = await 升级远端脚本(w, 最近清单项);
+      if (r.updated > 0 && r.failed === 0) {
+        upgradeBtn.style.display = 'none';
+        if (Array.isArray(最近清单项)) {
+          const okRepos = new Set(r.results.filter((x) => x.ok).map((x) => x.repo));
+          最近清单项 = 最近清单项.map((it) => (okRepos.has(it.repo) ? Object.assign({}, it, { status: 'latest' }) : it));
+          绘版本(最近清单项);
+        }
+        if (typeof 提示 === 'function') 提示(`已下载并验签 ${r.updated} 个组件，刷新网页即生效`);
+      } else if (r.updated > 0) {
+        if (typeof 提示 === 'function') 提示(`已更新 ${r.updated} 个组件，另有 ${r.failed} 个失败，可重试`);
+      } else {
+        if (typeof 提示 === 'function') 提示(r.error || '升级失败（远端不可达或验签未通过），请稍后重试');
+      }
+    } finally {
+      upgradeBtn.disabled = false;
+      updBtn.disabled = false;
+      upgradeBtn.textContent = '升级到最新版';
     }
   });
 
@@ -771,6 +965,19 @@ export function 构建离线与更新块({ doc, 元素, 提示, win }) {
     wrap.appendChild(lbl);
     return wrap;
   };
+
+  // 自动更新脚本开关（默认关：锁定当前已验签版本）
+  const autoRow = 元素('div', 'dmk-ar-row');
+  autoRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;';
+  const autoSwitch = 造滑块(读自动更新开关(w), '自动更新脚本（关闭即锁定当前版本）', (checked) => {
+    设自动更新开关(w, checked);
+    if (最近清单项) 绘版本(最近清单项);
+    if (typeof 提示 === 'function') {
+      提示(checked ? '已开启自动更新脚本：下次刷新将自动拉取最新版' : '已锁定当前脚本版本：仅手动点「升级到最新版」才会更新');
+    }
+  });
+  autoRow.appendChild(autoSwitch);
+  box.appendChild(autoRow);
 
   // 图片离线缓存开关
   const cacheRow = 元素('div', 'dmk-ar-row');

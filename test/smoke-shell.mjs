@@ -806,17 +806,20 @@ ok('销毁沉浸模式后解绑全部消息事件',
   if (arSwitches[0]) arSwitches[0].click();
   const swAfter = arSwitches[0] ? arSwitches[0].getAttribute('aria-checked') : '';
   if (arSwitches[0]) arSwitches[0].click();
-  ok('离线与更新设置块移除备用图床与本地探测行、含一键离线缓存并保留图片离线缓存滑块',
+  ok('离线与更新设置块移除备用图床与本地探测行、含一键离线缓存与默认关闭的自动更新滑块',
     arTxt.includes('离线资源与更新') &&
     arTxt.includes('检查更新') &&
+    arTxt.includes('自动更新脚本') &&
     arTxt.includes('一键离线缓存') &&
     !arTxt.includes('探测本地') &&
     !arTxt.includes('优先本地') &&
     arTxt.includes('清空离线缓存') &&
     !arTxt.includes('备用图床') &&
-    arSwitches.length === 1 &&
-    swBefore === 'true' &&
-    swAfter === 'false');
+    arSwitches.length === 2 &&
+    swBefore === 'false' &&
+    swAfter === 'true' &&
+    arSwitches[1].getAttribute('aria-checked') === 'true' &&
+    arMod.读自动更新开关(win) === false);
   const shellSrc = fs.readFileSync(path.join(TMP, 'apps', 'shell', 'index.mjs'), 'utf8');
   ok('原生设置页已移除图床与数据两行调试信息',
     !shellSrc.includes('cloudflare-imgbed（自建）') && !shellSrc.includes('MVU stat_data（只读）'));
@@ -969,6 +972,74 @@ ok('销毁沉浸模式后解绑全部消息事件',
       !!sfItem && sfItem.status === 'update' && sfItem.remoteVersion === '1.1.1' && sfItem.remoteSha === newSha.slice(0, 7) &&
       putCalled && savedMap.has('strict-bind.webp'),
       { illegalInvoked, sfItem, putCalled, hasKey: savedMap.has('strict-bind.webp'), src: strictImg.src });
+  }
+  /* 回归：默认关闭自动更新 + 手动检查更新后一键升级脚本验签写入 IndexedDB bundles（含纯 JS SHA-256 兜底） */
+  {
+    const { createHash } = await import('node:crypto');
+    const savedBundles = new Map();
+    const origIDB4 = win.indexedDB;
+    const origFetch4 = win.fetch;
+    const origCrypto4 = win.crypto;
+    const origVers4 = win.__DMK_VERSIONS__;
+    const payloadBuf = Buffer.from('export const ok=1;//bundle-upgrade-test');
+    const payloadSha = createHash('sha256').update(payloadBuf).digest('hex');
+    const oldSha = '0'.repeat(64);
+    win.__DMK_VERSIONS__ = {
+      'azoth8010/st-frontend': { version: '1.1.0', sha256: oldSha, source: 'pin' },
+    };
+    win.crypto = undefined; // 强制走纯 JS SHA-256 兜底
+    win.indexedDB = {
+      open: () => {
+        const db = {
+          objectStoreNames: { contains: () => true },
+          transaction: () => {
+            const tx = {
+              oncomplete: null, onerror: null,
+              objectStore: () => ({
+                put: (rec) => { savedBundles.set(rec.key, rec); queueMicrotask(() => tx.oncomplete && tx.oncomplete()); },
+              }),
+            };
+            return tx;
+          },
+        };
+        const req = { result: db };
+        queueMicrotask(() => req.onsuccess && req.onsuccess());
+        return req;
+      },
+    };
+    win.fetch = async function (url) {
+      if (this !== win) throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+      const u = String(url);
+      if (u.includes('manifest.json')) {
+        if (u.includes('st-frontend')) {
+          if (u.includes('testingcf.jsdelivr.net')) {
+            return { ok: true, json: async () => ({ schema: 1, repo: 'azoth8010/st-frontend', version: '1.1.0', builtAt: 1000, artifacts: { manfan: { file: 'dist/manfan.bundle.js', bytes: 10, sha256: oldSha } } }) };
+          }
+          if (u.includes('cdn.jsdelivr.net')) {
+            return { ok: true, json: async () => ({ schema: 1, repo: 'azoth8010/st-frontend', version: '1.1.2', builtAt: 2000, artifacts: { manfan: { file: 'dist/manfan.bundle.js', bytes: payloadBuf.length, sha256: payloadSha } } }) };
+          }
+        }
+        return { ok: false, status: 404 };
+      }
+      if (u.includes('manfan.bundle.js') && u.includes('cdn.jsdelivr.net')) {
+        return { ok: true, arrayBuffer: async () => payloadBuf.buffer.slice(payloadBuf.byteOffset, payloadBuf.byteOffset + payloadBuf.byteLength) };
+      }
+      return { ok: false, status: 404 };
+    };
+    const arModUpg = await import(pathToFileURL(path.join(TMP, 'apps', '_shared', 'asset-resilience.mjs')).href + '?upg=1');
+    arModUpg.设自动更新开关(win, false);
+    const upd2 = await arModUpg.检查远端更新(win);
+    const upgRes = await arModUpg.升级远端脚本(win, upd2.items);
+    const stored = savedBundles.get('azoth8010/st-frontend');
+    win.indexedDB = origIDB4;
+    win.fetch = origFetch4;
+    win.crypto = origCrypto4;
+    win.__DMK_VERSIONS__ = origVers4;
+    ok('默认关闭自动更新且手动升级脚本在无 crypto.subtle 时仍用纯 JS SHA-256 验签并写入 bundles',
+      arModUpg.读自动更新开关(win) === false &&
+      upgRes.ok && upgRes.updated === 1 && upgRes.failed === 0 &&
+      !!stored && stored.sha256 === payloadSha && stored.builtAt === 2000 && stored.bytes.byteLength === payloadBuf.length,
+      { upgRes, hasStored: !!stored, shaOk: stored && stored.sha256 === payloadSha, builtAt: stored && stored.builtAt });
   }
   const origIDB = win.indexedDB;
   const fakeBlob = new Blob(['webp']);
