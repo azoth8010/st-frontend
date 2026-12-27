@@ -787,14 +787,16 @@ ok('销毁沉浸模式后解绑全部消息事件',
   const arMod = await import(pathToFileURL(path.join(TMP, 'apps', '_shared', 'asset-resilience.mjs')).href);
   arMod.设本地包开关(win, false);
   const chainDefault = arMod.取图片候选链('file/manfan/world-s.webp', ['file/manfan/world.webp'], win);
-  ok('默认图片候选链不含本地路径且主图床居首',
+  ok('默认图片候选链主图床居首且含 st-assets 备线',
     chainDefault[0] === 'https://cloudflare-imgbed-6au.pages.dev/file/manfan/world-s.webp' &&
+    chainDefault.some((u) => u.includes('azoth8010/st-assets@main/cards/manfan/files/world-s.webp')) &&
     !chainDefault.some((u) => u.startsWith('/user/files/')));
   arMod.设本地包开关(win, true);
   const chainFull = arMod.取图片候选链('file/manfan/world-s.webp', ['file/manfan/world.webp'], win);
-  ok('开启本地包后候选链本地优先且保留主图床与备用图',
+  ok('开启本地包后候选链本地优先且保留主图床与 st-assets 备线',
     chainFull[0] === '/user/files/manfan/world-s.webp' &&
     chainFull[1] === 'https://cloudflare-imgbed-6au.pages.dev/file/manfan/world-s.webp' &&
+    chainFull.some((u) => u.includes('azoth8010/st-assets@main/cards/manfan/files/world-s.webp')) &&
     chainFull.includes('https://cloudflare-imgbed-6au.pages.dev/file/manfan/world.webp'));
   arMod.设本地包开关(win, false);
   const arBlock = arMod.构建离线与更新块({ doc, 元素: (t, c, x) => { const n = makeEl(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; }, 提示: () => {}, win });
@@ -804,15 +806,19 @@ ok('销毁沉浸模式后解绑全部消息事件',
   if (arSwitches[0]) arSwitches[0].click();
   const swAfter = arSwitches[0] ? arSwitches[0].getAttribute('aria-checked') : '';
   if (arSwitches[0]) arSwitches[0].click();
-  ok('离线与更新设置块移除备用图床并使用两个可切换主题滑块',
+  ok('离线与更新设置块移除备用图床、含一键离线缓存并使用两个主题滑块',
     arTxt.includes('离线资源与更新') &&
     arTxt.includes('检查更新') &&
+    arTxt.includes('一键离线缓存') &&
     arTxt.includes('探测本地') &&
     arTxt.includes('清空离线缓存') &&
     !arTxt.includes('备用图床') &&
     arSwitches.length === 2 &&
     swBefore === 'false' &&
     swAfter === 'true');
+  const shellSrc = fs.readFileSync(path.join(TMP, 'apps', 'shell', 'index.mjs'), 'utf8');
+  ok('原生设置页已移除图床与数据两行调试信息',
+    !shellSrc.includes('cloudflare-imgbed（自建）') && !shellSrc.includes('MVU stat_data（只读）'));
   const origWinFetch = win.fetch;
   let lastProbeOpts = null;
   win.fetch = async (url, opts) => { lastProbeOpts = { url, opts }; return { ok: true, status: 200, headers: { get: () => 'text/html; charset=utf-8' } }; };
@@ -823,6 +829,67 @@ ok('销毁沉浸模式后解绑全部消息事件',
   ok('探测本地目录携带 same-origin 并拒绝 HTML 200 假阳性',
     !!lastProbeOpts && lastProbeOpts.opts && lastProbeOpts.opts.credentials === 'same-origin' &&
     !probeHtml.ok && probeWebp.ok);
+  /* 回归：一键离线缓存增量跳过 + 字节/SHA 校验 */
+  {
+    const { createHash } = await import('node:crypto');
+    const savedMap = new Map();
+    const origIDB2 = win.indexedDB;
+    const origFetch2 = win.fetch;
+    const origCrypto = win.crypto;
+    const goodBytes = Buffer.from('RIFF\x10\x00\x00\x00WEBPVP8 mock-ok-data');
+    const goodSha = createHash('sha256').update(goodBytes).digest('hex');
+    const skipBytes = Buffer.from('RIFF\x10\x00\x00\x00WEBPVP8 mock-skip-me');
+    const skipSha = createHash('sha256').update(skipBytes).digest('hex');
+    const badBytes = Buffer.from('RIFF\x05\x00\x00\x00BAD');
+    savedMap.set('skip.webp', { key: 'skip.webp', blob: new Blob([skipBytes]), sha256: skipSha, size: skipBytes.length, at: 1 });
+    savedMap.set('rescue.webp', { key: 'rescue.webp', blob: new Blob(['webp']), sha256: '', size: 4, at: 1 });
+    win.indexedDB = {
+      open: () => {
+        const db = {
+          objectStoreNames: { contains: () => true },
+          transaction: () => {
+            const tx = {
+              oncomplete: null, onerror: null,
+              objectStore: () => ({
+                getAll: () => { const r = { result: Array.from(savedMap.values()) }; queueMicrotask(() => { r.onsuccess && r.onsuccess(); tx.oncomplete && tx.oncomplete(); }); return r; },
+                get: (k) => { const r = { result: savedMap.get(k) }; queueMicrotask(() => r.onsuccess && r.onsuccess()); return r; },
+                put: (rec) => { savedMap.set(rec.key, rec); queueMicrotask(() => tx.oncomplete && tx.oncomplete()); },
+                delete: (k) => { savedMap.delete(k); },
+              }),
+            };
+            return tx;
+          },
+        };
+        const req = { result: db };
+        queueMicrotask(() => req.onsuccess && req.onsuccess());
+        return req;
+      },
+    };
+    win.fetch = async (url) => {
+      if (String(url).includes('manifest.json')) {
+        return {
+          ok: true,
+          json: async () => ({
+            schema: 1, repo: 'azoth8010/st-assets', card: 'manfan', version: '1.1.0',
+            files: [
+              { file: 'skip.webp', bytes: skipBytes.length, sha256: skipSha, group: 'core' },
+              { file: 'good.webp', bytes: goodBytes.length, sha256: goodSha, group: 'core' },
+              { file: 'bad.webp', bytes: 999, sha256: 'b'.repeat(64), group: 'core' },
+            ],
+          }),
+        };
+      }
+      if (String(url).includes('good.webp')) return { ok: true, arrayBuffer: async () => goodBytes.buffer.slice(goodBytes.byteOffset, goodBytes.byteOffset + goodBytes.byteLength) };
+      if (String(url).includes('bad.webp')) return { ok: true, arrayBuffer: async () => badBytes.buffer.slice(badBytes.byteOffset, badBytes.byteOffset + badBytes.byteLength) };
+      return { ok: false, status: 404 };
+    };
+    const syncRes = await arMod.一键离线缓存(win, {});
+    win.indexedDB = origIDB2;
+    win.fetch = origFetch2;
+    win.crypto = origCrypto;
+    ok('一键离线缓存支持 SHA-256 增量跳过并拦截字节不符文件',
+      syncRes.total === 3 && syncRes.skipped === 1 && syncRes.downloaded === 1 && syncRes.failed === 1 && savedMap.has('good.webp') && !savedMap.has('bad.webp'));
+  }
   const origIDB = win.indexedDB;
   const fakeBlob = new Blob(['webp']);
   let createdBlobCount = 0;
@@ -842,9 +909,9 @@ ok('销毁沉浸模式后解绑全部消息事件',
   const rescueImg = makeEl('img');
   let rescueFailed = false;
   arMod.挂载弹性图(rescueImg, 'file/manfan/rescue.webp', { win, 回调失败: () => { rescueFailed = true; } });
-  // 本地失败 + 主图床失败后应回退 IndexedDB 缓存 blob 而不是直接报错
-  rescueImg.onerror();
-  rescueImg.onerror();
+  // 本地 + 主图床 + st-assets 双备线全部失败后应回退 IndexedDB 缓存 blob 而不是直接报错
+  const rescueChainLen = arMod.取图片候选链('file/manfan/rescue.webp', [], win).length;
+  for (let i = 0; i < rescueChainLen; i++) rescueImg.onerror();
   await new Promise((r) => setTimeout(r, 20));
   arMod.设本地包开关(win, false);
   win.indexedDB = origIDB;

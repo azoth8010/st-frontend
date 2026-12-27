@@ -2,10 +2,10 @@
 // 迷宫饭 · 远端分发、本地优先与离线资源弹性模块
 //
 // 提供四项能力：
-//   1. 图片多级候选链：本地 /user/files/manfan/ 优先 → 主图床 → 额外备用
-//   2. IndexedDB 图片离线缓存（dmk-asset-cache-v1 / images，上限 120 张，失败静默）
-//   3. 远端更新检查（读取三仓 @main/dist/manifest.json，与 __DMK_VERSIONS__ 比对）
-//   4. 共享设置页 UI 块（版本信息、检查更新、本地包开关+探测、缓存开关、清缓存）
+//   1. 图片多级候选链：本地 /user/files/manfan/ 优先 → 主图床 → st-assets 备线 → 额外备用
+//   2. IndexedDB 图片离线缓存（dmk-asset-cache-v1 / images，上限 200 张，失败静默）
+//   3. 远端更新检查与一键离线缓存（st-assets 清单 SHA-256 增量同步，零主图床额度消耗）
+//   4. 共享设置页 UI 块（版本信息、检查更新、一键离线缓存、本地包开关+探测、缓存开关、清缓存）
 //
 // 约束：零 innerHTML 拼动态值；跨 iframe/离线/隐私模式一律 try/catch 静默降级。
 // ============================================================
@@ -17,7 +17,15 @@ export const LOCAL_KEY = 'dmk:localPack';
 export const IMG_CACHE_KEY = 'dmk:imgCache';
 export const IDB_NAME = 'dmk-asset-cache-v1';
 export const IDB_VER = 1;
-export const MAX_IMG_CACHE = 120;
+export const MAX_IMG_CACHE = 200;
+export const ASSETS_REPO = 'azoth8010/st-assets';
+export const ASSETS_FILES_REL = 'cards/manfan/files/';
+export const ASSETS_MANIFEST_REL = 'cards/manfan/manifest.json';
+
+const ASSETS_FALLBACK_HOSTS = [
+  'https://testingcf.jsdelivr.net/gh/',
+  'https://gcore.jsdelivr.net/gh/',
+];
 
 const MANIFEST_HOSTS = [
   { prefix: 'https://testingcf.jsdelivr.net/gh/', raw: false },
@@ -124,12 +132,17 @@ export function 取图片候选链(relOrUrl, 额外备用 = [], win) {
 
   加(取图地址(raw));
 
+  if (文件名) {
+    ASSETS_FALLBACK_HOSTS.forEach((h) => 加(h + ASSETS_REPO + '@main/' + ASSETS_FILES_REL + 文件名));
+  }
+
   if (Array.isArray(额外备用)) {
     额外备用.forEach((item) => {
       if (!item) return;
       const fn = 提取文件名(item);
       if (读本地包开关(win) && fn) 加(解析本地址(LOCAL_PREFIX + fn, win));
       加(取图地址(item));
+      if (fn) ASSETS_FALLBACK_HOSTS.forEach((h) => 加(h + ASSETS_REPO + '@main/' + ASSETS_FILES_REL + fn));
     });
   }
   return 出;
@@ -185,41 +198,202 @@ async function 读缓存图(key, win) {
   });
 }
 
+async function 计算BlobSHA256(buf, win) {
+  try {
+    const w = 取宿主(win);
+    const subtle = (w && w.crypto && w.crypto.subtle) || (typeof crypto !== 'undefined' && crypto.subtle);
+    if (!subtle || typeof subtle.digest !== 'function') return null;
+    const dig = await subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(dig)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) {
+    return null;
+  }
+}
+
+async function 读所有缓存图索引(win) {
+  const map = new Map();
+  const db = await 开库(win);
+  if (!db) return map;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction('images', 'readonly');
+      const req = tx.objectStore('images').getAll();
+      req.onsuccess = () => {
+        const list = Array.isArray(req.result) ? req.result : [];
+        list.forEach((rec) => {
+          if (rec && rec.key) map.set(rec.key, { sha256: String(rec.sha256 || '').toLowerCase(), size: Number(rec.size) || 0 });
+        });
+        resolve(map);
+      };
+      req.onerror = () => resolve(map);
+    } catch (e) {
+      resolve(map);
+    }
+  });
+}
+
+async function 写缓存记录(rec, win) {
+  const db = await 开库(win);
+  if (!db || !rec || !rec.key || !rec.blob) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction('images', 'readwrite');
+      const store = tx.objectStore('images');
+      store.put(rec);
+      const allReq = store.getAll();
+      allReq.onsuccess = () => {
+        const list = Array.isArray(allReq.result) ? allReq.result : [];
+        if (list.length > MAX_IMG_CACHE) {
+          list.sort((a, b) => (a.at || 0) - (b.at || 0));
+          list.slice(0, list.length - MAX_IMG_CACHE).forEach((old) => {
+            if (old && old.key) store.delete(old.key);
+          });
+        }
+      };
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (e) {
+      resolve(false);
+    }
+  });
+}
+
 async function 写缓存图(key, url, win) {
   if (!key || !url || !/^https?:\/\//i.test(url) || !读图片缓存开关(win)) return;
   const w = 取宿主(win);
   const fetchFn = (w && w.fetch) || (typeof fetch === 'function' ? fetch : null);
   if (!fetchFn) return;
-  const db = await 开库(win);
-  if (!db) return;
   try {
     const res = await fetchFn(url, { mode: 'cors', credentials: 'omit' });
     if (!res || !res.ok) return;
     const blob = await res.blob();
     if (!blob || blob.size < 16 || blob.size > 4 * 1024 * 1024) return;
-    const now = Date.now();
-    await new Promise((resolve) => {
-      try {
-        const tx = db.transaction('images', 'readwrite');
-        const store = tx.objectStore('images');
-        store.put({ key, blob, url, size: blob.size, at: now });
-        const allReq = store.getAll();
-        allReq.onsuccess = () => {
-          const list = Array.isArray(allReq.result) ? allReq.result : [];
-          if (list.length > MAX_IMG_CACHE) {
-            list.sort((a, b) => (a.at || 0) - (b.at || 0));
-            list.slice(0, list.length - MAX_IMG_CACHE).forEach((old) => {
-              if (old && old.key) store.delete(old.key);
-            });
-          }
-        };
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      } catch (e) {
-        resolve();
-      }
-    });
+    let sha256 = '';
+    if (typeof blob.arrayBuffer === 'function') {
+      const dig = await 计算BlobSHA256(await blob.arrayBuffer(), w);
+      if (dig) sha256 = dig;
+    }
+    await 写缓存记录({ key, blob, sha256, url, size: blob.size, at: Date.now() }, w);
   } catch (e) { /* 离线或跨域限制，静默跳过 */ }
+}
+
+function 拼素材地址(host, rel, bust) {
+  const base = host.raw
+    ? `${host.prefix}${ASSETS_REPO}/main/${rel}`
+    : `${host.prefix}${ASSETS_REPO}@main/${rel}`;
+  return bust ? `${base}?t=${Date.now()}` : base;
+}
+
+async function 拉素材清单(win) {
+  const w = 取宿主(win);
+  const fetchFn = 取宿主Fetch(w);
+  if (!fetchFn) return null;
+  for (const h of MANIFEST_HOSTS) {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : 0;
+    try {
+      const res = await fetchFn(拼素材地址(h, ASSETS_MANIFEST_REL, true), {
+        cache: 'no-store', credentials: 'omit', signal: ctrl ? ctrl.signal : undefined,
+      });
+      clearTimeout(timer);
+      if (!res || !res.ok) continue;
+      const json = await res.json();
+      if (json && json.schema === 1 && json.repo === ASSETS_REPO && Array.isArray(json.files) && json.files.length > 0) {
+        return { version: String(json.version || ''), files: json.files, preferredHost: h };
+      }
+    } catch (e) {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
+export async function 一键离线缓存(win, 选项 = {}) {
+  const { onProgress = null, signal = null } = 选项;
+  const w = 取宿主(win);
+  const fetchFn = 取宿主Fetch(w);
+  if (!fetchFn) return { ok: false, total: 0, skipped: 0, downloaded: 0, failed: 0, aborted: false, error: '当前环境无 fetch' };
+
+  const mf = await 拉素材清单(w);
+  if (!mf) return { ok: false, total: 0, skipped: 0, downloaded: 0, failed: 0, aborted: false, error: '素材清单暂不可达' };
+
+  const total = mf.files.length;
+  const hosts = [mf.preferredHost].concat(MANIFEST_HOSTS.filter((h) => h.prefix !== mf.preferredHost.prefix));
+  const idxMap = await 读所有缓存图索引(w);
+  const 待下 = [];
+  let skipped = 0;
+  let downloaded = 0;
+  let failed = 0;
+
+  for (const item of mf.files) {
+    if (!item || !item.file || !/^[0-9a-f]{64}$/i.test(String(item.sha256 || '')) || !(Number(item.bytes) > 0)) {
+      failed += 1;
+      continue;
+    }
+    const wantSha = String(item.sha256).toLowerCase();
+    const hit = idxMap.get(item.file);
+    if (hit && hit.sha256 && hit.sha256 === wantSha) {
+      skipped += 1;
+    } else {
+      待下.push({ file: item.file, bytes: Number(item.bytes), sha256: wantSha });
+    }
+  }
+
+  let done = skipped + failed;
+  const 汇报 = () => {
+    if (typeof onProgress === 'function') onProgress({ done, total, skipped, downloaded, failed });
+  };
+  汇报();
+
+  let cursor = 0;
+  const 并发 = 4;
+  const 工人 = async () => {
+    while (cursor < 待下.length) {
+      if (signal && signal.aborted) return;
+      const item = 待下[cursor++];
+      let 成了 = false;
+      for (const h of hosts) {
+        if (signal && signal.aborted) return;
+        const url = 拼素材地址(h, ASSETS_FILES_REL + item.file, false);
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const onExtAbort = () => { if (ctrl) ctrl.abort(); };
+        if (signal && typeof signal.addEventListener === 'function') signal.addEventListener('abort', onExtAbort, { once: true });
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : 0;
+        try {
+          const res = await fetchFn(url, { mode: 'cors', credentials: 'omit', signal: ctrl ? ctrl.signal : undefined });
+          clearTimeout(timer);
+          if (!res || !res.ok) continue;
+          const ab = await res.arrayBuffer();
+          const u8 = new Uint8Array(ab);
+          if (u8.byteLength !== item.bytes) continue;
+          const gotSha = await 计算BlobSHA256(u8, w);
+          if (gotSha !== null && gotSha !== item.sha256) continue;
+          const BlobCtor = (w && w.Blob) || Blob;
+          const blob = new BlobCtor([u8], { type: 'image/webp' });
+          const saved = await 写缓存记录({
+            key: item.file, blob, sha256: item.sha256, url, size: u8.byteLength, at: Date.now(),
+          }, w);
+          if (saved) { 成了 = true; break; }
+        } catch (e) {
+          clearTimeout(timer);
+        } finally {
+          if (signal && typeof signal.removeEventListener === 'function') signal.removeEventListener('abort', onExtAbort);
+        }
+      }
+      if (成了) downloaded += 1;
+      else failed += 1;
+      done += 1;
+      汇报();
+    }
+  };
+
+  if (待下.length > 0 && !(signal && signal.aborted)) {
+    const workers = [];
+    for (let i = 0; i < Math.min(并发, 待下.length); i++) workers.push(工人());
+    await Promise.all(workers);
+  }
+  const aborted = !!(signal && signal.aborted);
+  return { ok: !aborted && failed === 0, total, skipped, downloaded, failed, aborted, version: mf.version };
 }
 
 export function 挂载弹性图(img, relOrUrl, 选项 = {}) {
@@ -553,6 +727,54 @@ export function 构建离线与更新块({ doc, 元素, 提示, win }) {
   cacheRow.appendChild(cacheSwitch);
   cacheRow.appendChild(clrBtn);
   box.appendChild(cacheRow);
+
+  // 一键离线缓存全部图片（仅走 st-assets，零主图床额度消耗）
+  const packRow = 元素('div', 'dmk-ar-row');
+  packRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;';
+  const packNote = 元素('span', 'dmk-ar-note', '增量同步自 st-assets，不消耗主图床额度');
+  packNote.style.cssText = 'font-size:11px;opacity:.78;line-height:1.4;flex:1 1 180px;min-width:0;';
+  const packBtn = 元素('button', 'dmk-ar-btn', '一键离线缓存');
+  packBtn.type = 'button';
+  packBtn.style.cssText = btnStyle;
+  let 当前中止 = null;
+  packBtn.addEventListener('click', async () => {
+    if (当前中止) {
+      当前中止.abort();
+      packBtn.textContent = '正在停止…';
+      return;
+    }
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    当前中止 = ctrl;
+    packBtn.textContent = '停止缓存';
+    packNote.textContent = '正在读取素材清单…';
+    try {
+      const r = await 一键离线缓存(w, {
+        signal: ctrl ? ctrl.signal : undefined,
+        onProgress: ({ done, total, skipped, downloaded, failed }) => {
+          packNote.textContent = `缓存中 ${done}/${total}（跳过 ${skipped}，下载 ${downloaded}${failed ? `，失败 ${failed}` : ''}）…`;
+        },
+      });
+      if (r.error) {
+        packNote.textContent = r.error;
+        if (typeof 提示 === 'function') 提示(r.error);
+      } else if (r.aborted) {
+        packNote.textContent = `已暂停（已下载 ${r.downloaded}，跳过 ${r.skipped}）`;
+        if (typeof 提示 === 'function') 提示('已停止离线缓存，下次点会跳过已完成项');
+      } else {
+        const msg = r.failed
+          ? `缓存完成 ${r.downloaded + r.skipped}/${r.total}（失败 ${r.failed}，可重试续传）`
+          : `已离线缓存 ${r.total}/${r.total}（下载 ${r.downloaded}，跳过 ${r.skipped}）`;
+        packNote.textContent = msg;
+        if (typeof 提示 === 'function') 提示(msg);
+      }
+    } finally {
+      当前中止 = null;
+      packBtn.textContent = '一键离线缓存';
+    }
+  });
+  packRow.appendChild(packNote);
+  packRow.appendChild(packBtn);
+  box.appendChild(packRow);
 
   return box;
 }

@@ -630,16 +630,6 @@ export function 挂载() {
 
     bd.appendChild(构建离线与更新块({ doc, 元素, 提示: 交互.轻提示, win }));
 
-    const 行图 = 元素('div', 'dmk-row');
-    行图.appendChild(元素('span', 'k', '图床'));
-    行图.appendChild(元素('span', 'v', 'cloudflare-imgbed（自建）'));
-    bd.appendChild(行图);
-
-    const 行数 = 元素('div', 'dmk-row');
-    行数.appendChild(元素('span', 'k', '数据'));
-    行数.appendChild(元素('span', 'v', 'MVU stat_data（只读）'));
-    bd.appendChild(行数);
-
     card.appendChild(hd);
     card.appendChild(bd);
     设置层.appendChild(card);
