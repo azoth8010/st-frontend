@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "repo": "azoth8010/st-frontend",
+  "version": "1.1.0",
+  "artifacts": {
+    "manfan": {
+      "file": "dist/manfan.bundle.js",
+      "bytes": 220637,
+      "sha256": "a0fe11c0189a99c6665991803ebf16d91676d2ce2f3cfac126168d3536497058"
+    }
+  }
+}

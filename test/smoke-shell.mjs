@@ -26,6 +26,8 @@ function 复制(源相对, 目标相对) {
 复制(path.join('apps', '_shared', 'quick-actions.js'), path.join('apps', '_shared', 'quick-actions.mjs'));
 复制(path.join('apps', '_shared', 'pages.js'), path.join('apps', '_shared', 'pages.mjs'));
 复制(path.join('apps', 'immersion', 'tokens.js'), path.join('apps', 'immersion', 'tokens.mjs'));
+复制(path.join('apps', 'immersion', 'styles.js'), path.join('apps', 'immersion', 'styles.mjs'));
+复制(path.join('apps', 'immersion', 'helpers.js'), path.join('apps', 'immersion', 'helpers.mjs'));
 复制(path.join('apps', 'immersion', 'index.js'), path.join('apps', 'immersion', 'index.mjs'));
 复制(path.join('apps', 'shell', 'index.js'), path.join('apps', 'shell', 'index.mjs'));
 
@@ -779,7 +781,11 @@ ok('销毁沉浸模式后解绑全部消息事件',
   im3.销毁();
 
   /* P0/P1 回归：tokens 收敛、手机多行输入、setup:done 不报错、内嵌向导滚顶不弹 jumpBottom、dice 切卡隔离与销毁 */
-  const imSrc = fs.readFileSync(path.join(TMP, 'apps', 'immersion', 'index.mjs'), 'utf8');
+  const imSrc = [
+    fs.readFileSync(path.join(TMP, 'apps', 'immersion', 'styles.mjs'), 'utf8'),
+    fs.readFileSync(path.join(TMP, 'apps', 'immersion', 'helpers.mjs'), 'utf8'),
+    fs.readFileSync(path.join(TMP, 'apps', 'immersion', 'index.mjs'), 'utf8'),
+  ].join('\n');
   ok('tokens 收敛到 #dmk-root，不定义全局 :root 与裸通配动画覆盖',
     仓库侧令牌.includes('#dmk-root, [data-dmk-tokens]') &&
     !仓库侧令牌.includes(':root {') &&

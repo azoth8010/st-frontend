@@ -1,120 +1,68 @@
 # st-frontend
 
-SillyTavern 角色卡自用前端。一套共用引擎，多张卡各自出皮肤。
+SillyTavern 角色卡自用双模式前端仓库：一套可扩展结构，每张卡各自存放字段映射、主题令牌与界面模块。
 
-**核心原则：卡里只放 URL，代码住在这里。** 改界面不用重新打包卡、不用重新导入、不用开新档。
+## 迷宫饭前端现状（v1.1.0）
 
----
+- **双模式架构**：
+  - `原生抽屉模式`（`cards/manfan/apps/shell/index.js`）：独立悬浮球 + 居中抽屉，日 / 夜双主题
+  - `全屏沉浸模式`（`cards/manfan/apps/immersion/`）：不对称三区杂志布局、对白解析、七宗罪特写、场景背景亮度自适应、Shadow DOM 内嵌建档向导衔接、增量楼层渲染与 `5/10/20/50` 楼层分档
+- **共享五页（`_shared/pages.js`）**：`玩家` / `背包` / `世界`（迷宫剖面与世界地图缩放）/ `关系` / `料理`（26 道原作菜推荐、`-s.webp` 缩略图与原图灯箱、原创菜收录）
+- **快捷动作（`_shared/quick-actions.js`）**：中性扎营、D100 五面立体双十面骰快掷（固定 `96–00` 大失败）、设置页 `骰1~骰16` 暗骰池预览与重摇
+- **暗骰池（`dice.js`）**：`crypto.getRandomValues` D100×16，切卡隔离与 `destroy()` 卸载清理
+- **单文件打包产物**：`dist/manfan.bundle.js`（由 `esbuild` 将原生、沉浸与共享模块全部内联压缩为单文件 ESM）+ `dist/manifest.json`（记录字节数与 SHA-256 校验值）
 
-## 现状
+## 目录结构
 
-| 模块 | 状态 |
-|---|---|
-| 仓库骨架 | ✅ 完成 |
-| 抽屉外壳（状态 / 人物 / 委托 / 料理四页） | ✅ 完成 |
-| 地图（世界 + 迷宫剖面，点击前往） | ✅ 完成 |
-| 料理台（选料拼句 → 填进输入框） | ✅ 完成 |
-| 料理图鉴（26 道原作 + 原创，纯文字） | ✅ 完成 |
-| 暗骰池 `dice.js`（D100×16，不占 UI） | ✅ 完成 |
-| `core/` `schema-kit/` 抽公共引擎 | ⬜ 未抽 |
-
-`core/` 暂时没抽：四页共用逻辑还少，抽出来只会是过度抽象。等第二张卡进来再说。
-
-图鉴**只放文字**（菜名 / 最佳★ / 次数 / 首次），料理 CG 只在正文的 `<图鉴>` 标记处出现——图鉴放图会把首屏拉到 9 MB 以上。
-
----
-
-## 目录约定
-
-```
-core/            引擎：挂载、事件、面板、折叠、Toast。无卡名、无字段名
-schema-kit/      zod 叶子工厂、键归一化、条数截断。跨卡通用
-skins/
-  _base/         CSS 变量骨架、排版尺度
-  <卡>/          配色、纹样、字体
-cards/<卡>/
-  adapter.js     卡的字段 → 界面槽位（换卡只改这个）
-  apps/          状态栏、图鉴、地图、料理台
-  dice.js        暗骰池：D100×16，每轮注入、生成后撤销（不是 UI）
-  assets/        头像、CG、底图、manifest
-```
-
-**共用的是能力，不是界面。** 不同卡的状态栏信息结构差太远（迷宫饭要深度/饱食度/营地，校园卡要日期/好感/课程），强行统一布局只会变成一堆 `if (卡名 === …)`。
-
----
-
-## 引用方式
-
-```
-https://cdn.jsdelivr.net/gh/azoth8010/st-frontend@<版本>/<路径>
+```text
+st-frontend/
+├── .github/workflows/ci.yml        GitHub Actions 自动构建与测试
+├── scripts/build.mjs               esbuild 单文件打包与 manifest.json 生成
+├── dist/
+│   ├── manfan.bundle.js            打包产物（单文件 ESM）
+│   └── manifest.json               SHA-256 校验清单
+├── cards/manfan/
+│   ├── adapter.js                  只读桥：集中映射 MVU 字段
+│   ├── map-config.js               图床主域名、底图与 10 张场景背景配置
+│   ├── dice.js                     暗骰池（D100×16）
+│   ├── assets/                     manifest.json 与资源约定（图像走自建图床）
+│   └── apps/
+│       ├── _shared/                tokens.js / interaction.js / quick-actions.js / pages.js
+│       ├── shell/index.js          原生抽屉模式入口
+│       └── immersion/
+│           ├── tokens.js           沉浸模式日 / 夜主题令牌
+│           ├── styles.js           场景亮度映射、罪色表、图标 SVG 与布局样式
+│           ├── helpers.js          持久化、楼层指纹、对白解析与代码块过滤
+│           └── index.js            沉浸主挂载、事件同步、故事流与设置弹窗
+└── test/
+    ├── smoke-shell.mjs             离线 DOM 冒烟测试（150 项）
+    ├── preview.html                原生模式浏览器预览
+    └── preview-immersion.html      沉浸模式浏览器预览
 ```
 
-国内镜像把域名换成 `testingcf.jsdelivr.net`，路径不变。
+## 构建与测试
 
-### 版本规则
+```bash
+npm run build            # 生成 dist/manfan.bundle.js 与 dist/manifest.json
+npm test                 # 运行 node test/smoke-shell.mjs
+node --check dist/manfan.bundle.js
+```
 
-| 场景 | 用什么 | 缓存 |
-|---|---|---|
-| 开发期边改边看 | `@main` | 约 12 小时刷新 |
-| 发布给玩家 | `@manfan-1.0.0` 这种 tag | **永久缓存** |
+无本地 `node_modules` 时，`scripts/build.mjs` 会自动回退读取工作区共享目录 `D:/ST-Workspace/.test-deps/dmk-test` 中的 `esbuild`。
 
-**tag 一旦推上去就不能改。** 改了引用方拿到的还是旧内容，只能发新 tag。所以别在发布后用 tag 迭代。
+## 资源与引用
 
----
+- 所有图像走自建图床（`map-config.js` 的 `图床` 常量），仓库 `assets/manifest.json` 只登记名字与相对路径映射，使用英文/拼音 slug，避免中文 URL 编码问题。
+- CDN 引用遵守 jsDelivr 限制（仓库需 `public`、单文件 < 20 MB、仓库 < 50 MB）；`@tag` / `@commit` 永久缓存，`@main` 约 12 小时缓存。后续卡侧 loader 升级将直接消费 `dist/manfan.bundle.js` 与 `dist/manifest.json`。
 
-## 资源命名
+## 预览
 
-一律**拼音/英文 slug**，不用中文文件名。中文在 URL 里要百分号编码，任何一环处理不当你都会拿到 404，而且报错信息看不出是编码问题。
-
-| 类型 | 目录 | 例 |
-|---|---|---|
-| 头像 | `assets/portrait/` | `senshi.webp` |
-| 正文 CG | `assets/cg/` | `red-dragon-meal.webp` |
-| 地图 | `assets/map/` | `world.webp` `maze.webp` |
-
-名字到文件的映射写在 `assets/manifest.json`。详细规格见 `cards/manfan/assets/README.md`。
-
-**图片走自建图床**，不走本仓库：`map-config.js` 的 `图床` 常量 + `file/manfan/<slug>.webp`。
-仓库里的 `assets/` 只留备份与约定，`manifest.json` 是「名字 → 相对路径」的唯一登记处
-（26 道料理 CG + 2 张地图已登记，头像待补）。
-
----
-
-## jsdelivr 硬限制
-
-- 仓库必须 **public**
-- 单文件 < 20 MB，仓库 < 50 MB
-- `@分支` 缓存约 12 小时；`@tag` / `@commit` 永久缓存
-
----
+```bash
+python -m http.server 8765 --directory .
+# 原生模式：http://127.0.0.1:8765/test/preview.html
+# 沉浸模式：http://127.0.0.1:8765/test/preview-immersion.html
+```
 
 ## License
 
-代码部分（`core/` `schema-kit/` `skins/` `cards/*/apps/` `cards/*/adapter.js`）采用 **PolyForm Noncommercial License 1.0.0**，见 `LICENSE`。
-
-可以自由阅读、修改、在自己的非商业作品里使用；**不得用于商业目的**（售卖、付费订阅、商业定制、附带广告收益等）。
-
-`cards/*/assets/` 下的同人图像**不在上述代码许可范围内**：仅供本角色卡使用，不授予再分发权。角色形象版权归原作者所有。
-
-## 迷宫饭 · 前端现状（v0.2）
-
-```
-cards/manfan/
-├── adapter.js                 只读桥：所有 MVU 路径集中在此
-├── map-config.js              地图坐标与 CDN 镜像
-└── apps/
-    ├── _shared/
-    │   ├── tokens.js          设计令牌（由 04-Toolkit/前端平台/tokens.css 同步）
-    │   └── interaction.js     共享交互层：读 MVU / 点击 / 写输入框 / 订阅 / 防重复
-    └── shell/index.js         居中卡片外壳、4 个一级页、地图与料理交互
-```
-
-**骰池不在 apps/ 里**：`dice.js` 是模块，跟外壳一起加载，靠 TH 事件工作（发消息时掷、生成结束撤），
-抽屉开不开都生效。
-
-**共享交互层是地图与料理台共用的**：两者都只读 `stat_data`，点击后把结果
-**填进玩家输入框**（不覆盖已有文字、不自动发送），由 AI 结算变量。
-
-开发预览：`python -m http.server 8765 --directory <仓库根>` 后打开
-`http://127.0.0.1:8765/test/preview.html`（页面自带假数据，不写变量）。
-离线冒烟：`node test/smoke-shell.mjs`。
+代码部分采用 **PolyForm Noncommercial License 1.0.0**（见 `LICENSE`），不得用于商业目的。`cards/*/assets/` 下的同人图像仅供本角色卡使用，不授予再分发权。
