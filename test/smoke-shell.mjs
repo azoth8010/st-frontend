@@ -209,9 +209,14 @@ function 规则(选择器) {
   if (i < 0) return '';
   return 源码.slice(i, 源码.indexOf('}', i));
 }
-const 设计侧令牌 = fs.readFileSync(path.join(ROOT, '..', '前端平台', 'tokens.css'), 'utf8');
+const 设计侧令牌路径 = path.join(ROOT, '..', '前端平台', 'tokens.css');
 const 仓库侧令牌 = fs.readFileSync(path.join(TMP, 'apps', '_shared', 'tokens.mjs'), 'utf8');
-ok('令牌与 04-Toolkit/前端平台/tokens.css 一致', 仓库侧令牌.includes(设计侧令牌));
+if (fs.existsSync(设计侧令牌路径)) {
+  const 设计侧令牌 = fs.readFileSync(设计侧令牌路径, 'utf8');
+  ok('令牌与 04-Toolkit/前端平台/tokens.css 一致', 仓库侧令牌.includes(设计侧令牌));
+} else {
+  console.log('  [skip] 独立仓库 CI 环境不含 ../前端平台/tokens.css，跳过同级目录对比');
+}
 ok('遮罩默认 pointer-events:none', 规则('.dmk-scrim').includes('pointer-events:none'));
 ok('遮罩默认 visibility:hidden', 规则('.dmk-scrim').includes('visibility:hidden'));
 ok('遮罩打开才 pointer-events:auto', 规则('.dmk-scrim.dmk-on').includes('pointer-events:auto'));
