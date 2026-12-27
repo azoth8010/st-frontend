@@ -12,7 +12,8 @@
 
 import { 格式化时刻, 格式化位置, 深度名 } from '../../adapter.js';
 import * as 交互 from './interaction.js';
-import { 地图配置, 取图地址, 头像地址, 菜缩略图地址, 菜原图地址 } from '../../map-config.js';
+import { 地图配置, 地图仓库兜底, 头像地址, 菜缩略图地址, 菜原图地址 } from '../../map-config.js';
+import { 挂载弹性图 } from './asset-resilience.js';
 
 export const 主页表 = ['玩家', '背包', '世界', '关系', '料理'];
 
@@ -361,17 +362,13 @@ export function 创建灯箱控制器(opts) {
       const im = 元素('img');
       im.alt = 名;
       im.decoding = 'async';
-      let 回退过 = false;
-      im.addEventListener('error', function () {
-        if (!回退过 && thumb && im.src !== thumb) {
-          回退过 = true;
-          im.src = thumb;
-          return;
-        }
-        清空(imgWrap);
-        imgWrap.appendChild(元素('div', 'dmk-lb-err', '原图加载失败'));
+      挂载弹性图(im, full || thumb, {
+        额外备用: thumb ? [thumb] : [],
+        回调失败: function () {
+          清空(imgWrap);
+          imgWrap.appendChild(元素('div', 'dmk-lb-err', '原图加载失败'));
+        },
       });
-      im.src = full || thumb;
       imgWrap.appendChild(im);
     } else {
       imgWrap.appendChild(元素('div', 'dmk-lb-err', '暂无对应菜图'));
@@ -483,8 +480,10 @@ export function 创建页面渲染器(ctx) {
     img.alt = 名;
     img.loading = 'lazy';
     img.decoding = 'async';
-    img.addEventListener('error', function () { d.textContent = String(名).slice(0, 1); });
-    img.src = 址;
+    挂载弹性图(img, 址, {
+      回调失败: function () { d.textContent = String(名).slice(0, 1); },
+      win,
+    });
     d.appendChild(img);
     return d;
   }
@@ -725,15 +724,15 @@ export function 创建页面渲染器(ctx) {
     img.loading = 'eager';
     img.decoding = 'async';
     img.draggable = false;
-    const 候选 = [图.路径].concat(图.备用 || []);
-    let 第几张 = 0;
-    img.addEventListener('error', function () {
-      第几张 += 1;
-      if (第几张 < 候选.length) { img.src = 取图地址(候选[第几张]); return; }
-      if (img.parentNode) img.parentNode.removeChild(img);
-      inner.appendChild(元素('div', 'dmk-diag', '底图加载失败。检查网络或图床上的 world.webp / maze.webp。'));
+    const 额外备 = (图.备用 || []).concat(isMaze ? [地图仓库兜底.迷宫] : [地图仓库兜底.世界]);
+    挂载弹性图(img, 图.路径, {
+      额外备用: 额外备,
+      回调失败: function () {
+        if (img.parentNode) img.parentNode.removeChild(img);
+        inner.appendChild(元素('div', 'dmk-diag', '底图加载失败。检查网络、图床或本地 /user/files/manfan/。'));
+      },
+      win,
     });
-    img.src = 取图地址(候选[0]);
     inner.appendChild(img);
 
     function 设缩放(新值) {
@@ -1085,16 +1084,11 @@ export function 创建页面渲染器(ctx) {
           img.alt = 名;
           img.loading = 'lazy';
           img.decoding = 'async';
-          let 回退过 = false;
-          img.addEventListener('error', function () {
-            if (!回退过 && full && img.src !== full) {
-              回退过 = true;
-              img.src = full;
-              return;
-            }
-            pic.classList.add('is-err');
+          挂载弹性图(img, thumb || full, {
+            额外备用: (thumb && full && thumb !== full) ? [full] : [],
+            回调失败: function () { pic.classList.add('is-err'); },
+            win,
           });
-          img.src = thumb || full;
           pic.appendChild(img);
           cell.appendChild(pic);
         }

@@ -18,6 +18,7 @@ import * as 交互 from '../_shared/interaction.js';
 import { 骰子已开, 设骰子开关, 挂载骰子, 销毁骰子, 读池, 掷一轮, 订阅骰池 } from '../../dice.js';
 import { 销毁快掷弹窗, 构建暗骰池预览块, 挂载宿主快捷入口, 卸载宿主快捷入口 } from '../_shared/quick-actions.js';
 import { 主页表, 页面样式, 创建页面渲染器, 创建灯箱控制器 } from '../_shared/pages.js';
+import { 构建离线与更新块 } from '../_shared/asset-resilience.js';
 
 const 根ID = 'dmk-root';
 const 胶囊ID = 'dmk-capsule';
@@ -38,6 +39,8 @@ const 样式 = `
 #${根ID}{position:fixed;inset:0;z-index:2147483640;pointer-events:none;
   font-family:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
   -webkit-font-smoothing:antialiased;color:var(--ink)}
+#${根ID}[data-theme="dark"]{color-scheme:dark}
+#${根ID}[data-theme="light"]{color-scheme:light}
 #${根ID} *{box-sizing:border-box;min-width:0}
 
 /* ===== 悬浮球（八角斜切印章，与金手指同款） ===== */
@@ -624,6 +627,8 @@ export function 挂载() {
 
     设置骰池块 = 构建暗骰池预览块({ doc, 元素, 清空, 读池, 掷一轮, 订阅骰池, 骰子已开 });
     bd.appendChild(设置骰池块.node);
+
+    bd.appendChild(构建离线与更新块({ doc, 元素, 提示: 交互.轻提示, win }));
 
     const 行图 = 元素('div', 'dmk-row');
     行图.appendChild(元素('span', 'k', '图床'));

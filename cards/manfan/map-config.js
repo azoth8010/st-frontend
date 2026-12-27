@@ -13,8 +13,13 @@
  *  /file/manfan/world.webp —— 固定，不随时间戳变。 */
 export const 图床 = 'https://cloudflare-imgbed-6au.pages.dev/';
 
-// 目前只有图床一个源；回退源未定（2026-11-14），定了往后加。
+// 目前只有图床一个源；地图最后一级兜底走仓库备份。
 export const CDN = [图床];
+
+export const 地图仓库兜底 = {
+  世界: 'https://testingcf.jsdelivr.net/gh/azoth8010/st-frontend@main/cards/manfan/assets/map/world.webp',
+  迷宫: 'https://testingcf.jsdelivr.net/gh/azoth8010/st-frontend@main/cards/manfan/assets/map/maze.webp',
+};
 
 /** 绝对地址原样返回；相对路径按镜像拼。 */
 export function 取图地址(路径, 镜像 = 0) {

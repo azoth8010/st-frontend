@@ -13,6 +13,7 @@ import { 头像地址, 角色slug, 菜原图地址, 菜缩略图地址 } from '.
 import { 骰子已开, 设骰子开关, 读池, 掷一轮, 订阅骰池 } from '../../dice.js';
 import { 触发扎营, 打开D100快掷, 销毁快掷弹窗, 构建暗骰池预览块, 挂载宿主快捷入口 } from '../_shared/quick-actions.js';
 import { 主页表, 页面样式, 创建页面渲染器, 创建灯箱控制器 } from '../_shared/pages.js';
+import { 挂载弹性图, 构建离线与更新块 } from '../_shared/asset-resilience.js';
 import { 沉浸令牌CSS } from './tokens.js';
 import { 根ID, 场景背景映射, 罪色表, 布局样式 } from './styles.js';
 import {
@@ -726,6 +727,8 @@ export function 挂载沉浸() {
     设置骰池块 = 构建暗骰池预览块({ doc, 元素, 清空: 清空节点, 读池, 掷一轮, 订阅骰池, 骰子已开 });
     bd.appendChild(设置骰池块.node);
 
+    bd.appendChild(构建离线与更新块({ doc, 元素, 提示: 交互.轻提示, win }));
+
     const pageSizeRow = 元素('div', 'im-set-row');
     pageSizeRow.appendChild(元素('span', 'k', '显示楼层数'));
     const segs = 元素('div', 'im-set-segs');
@@ -916,9 +919,13 @@ export function 挂载沉浸() {
     backdrop.setAttribute('data-bg-tone', bgInfo.tone);
     bgViewBtn.classList.toggle('is-hide', !bgInfo.url);
     if (bgInfo.url) {
-      if (bgImg.src !== bgInfo.url) bgImg.src = bgInfo.url;
+      if (bgImg.getAttribute('data-bg-url') !== bgInfo.url) {
+        bgImg.setAttribute('data-bg-url', bgInfo.url);
+        挂载弹性图(bgImg, bgInfo.url, { win });
+      }
       bgImg.style.display = 'block';
     } else {
+      bgImg.removeAttribute('data-bg-url');
       bgImg.style.display = 'none';
     }
 
@@ -1136,9 +1143,16 @@ export function 挂载沉浸() {
     img.alt = String(name || '');
     img.loading = customUrl !== undefined ? 'eager' : 'lazy';
     img.decoding = 'async';
-    if (customUrl !== undefined) img.referrerPolicy = 'no-referrer';
-    img.addEventListener('error', function () { 清空节点(d); d.textContent = String(name || '？').slice(0, 1); });
-    img.src = url;
+    if (customUrl !== undefined) {
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', function () { 清空节点(d); d.textContent = String(name || '？').slice(0, 1); });
+      img.src = url;
+    } else {
+      挂载弹性图(img, url, {
+        回调失败: function () { 清空节点(d); d.textContent = String(name || '？').slice(0, 1); },
+        win,
+      });
+    }
     d.appendChild(img);
     return d;
   }
@@ -1159,13 +1173,14 @@ export function 挂载沉浸() {
       im.alt = clean;
       im.loading = 'lazy';
       im.decoding = 'async';
-      let 回退过 = false;
-      im.addEventListener('error', function () {
-        if (!回退过 && thumb && im.src !== thumb) { 回退过 = true; im.src = thumb; return; }
-        清空节点(pic);
-        pic.appendChild(元素('div', 'im-codex-fallback', 'CG · ' + clean));
+      挂载弹性图(im, full || thumb, {
+        额外备用: (thumb && full && thumb !== full) ? [thumb] : [],
+        回调失败: function () {
+          清空节点(pic);
+          pic.appendChild(元素('div', 'im-codex-fallback', 'CG · ' + clean));
+        },
+        win,
       });
-      im.src = full || thumb;
       pic.appendChild(im);
     } else {
       pic.appendChild(元素('div', 'im-codex-fallback', 'CG · ' + clean));

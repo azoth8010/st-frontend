@@ -24,6 +24,7 @@ function 复制(源相对, 目标相对) {
 复制(path.join('apps', '_shared', 'tokens.js'), path.join('apps', '_shared', 'tokens.mjs'));
 复制(path.join('apps', '_shared', 'interaction.js'), path.join('apps', '_shared', 'interaction.mjs'));
 复制(path.join('apps', '_shared', 'quick-actions.js'), path.join('apps', '_shared', 'quick-actions.mjs'));
+复制(path.join('apps', '_shared', 'asset-resilience.js'), path.join('apps', '_shared', 'asset-resilience.mjs'));
 复制(path.join('apps', '_shared', 'pages.js'), path.join('apps', '_shared', 'pages.mjs'));
 复制(path.join('apps', 'immersion', 'tokens.js'), path.join('apps', 'immersion', 'tokens.mjs'));
 复制(path.join('apps', 'immersion', 'styles.js'), path.join('apps', 'immersion', 'styles.mjs'));
@@ -783,6 +784,74 @@ ok('销毁沉浸模式后解绑全部消息事件',
   const im3Text = im3Root ? 全文(im3Root) : '';
   ok('已发建档消息等待首楼时不再提示查看首楼（原生）',
     im3Text.includes('建档已完成') && !im3Text.includes('查看首楼（原生）'));
+  const arMod = await import(pathToFileURL(path.join(TMP, 'apps', '_shared', 'asset-resilience.mjs')).href);
+  arMod.设本地包开关(win, false);
+  const chainDefault = arMod.取图片候选链('file/manfan/world-s.webp', ['file/manfan/world.webp'], win);
+  ok('默认图片候选链不含本地路径且主图床居首',
+    chainDefault[0] === 'https://cloudflare-imgbed-6au.pages.dev/file/manfan/world-s.webp' &&
+    !chainDefault.some((u) => u.startsWith('/user/files/')));
+  arMod.设本地包开关(win, true);
+  const chainFull = arMod.取图片候选链('file/manfan/world-s.webp', ['file/manfan/world.webp'], win);
+  ok('开启本地包后候选链本地优先且保留主图床与备用图',
+    chainFull[0] === '/user/files/manfan/world-s.webp' &&
+    chainFull[1] === 'https://cloudflare-imgbed-6au.pages.dev/file/manfan/world-s.webp' &&
+    chainFull.includes('https://cloudflare-imgbed-6au.pages.dev/file/manfan/world.webp'));
+  arMod.设本地包开关(win, false);
+  const arBlock = arMod.构建离线与更新块({ doc, 元素: (t, c, x) => { const n = makeEl(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; }, 提示: () => {}, win });
+  const arTxt = 全文(arBlock);
+  const arSwitches = 遍历(arBlock, (n) => n.tagName === 'BUTTON' && n.getAttribute('role') === 'switch', []);
+  const swBefore = arSwitches[0] ? arSwitches[0].getAttribute('aria-checked') : '';
+  if (arSwitches[0]) arSwitches[0].click();
+  const swAfter = arSwitches[0] ? arSwitches[0].getAttribute('aria-checked') : '';
+  if (arSwitches[0]) arSwitches[0].click();
+  ok('离线与更新设置块移除备用图床并使用两个可切换主题滑块',
+    arTxt.includes('离线资源与更新') &&
+    arTxt.includes('检查更新') &&
+    arTxt.includes('探测本地') &&
+    arTxt.includes('清空离线缓存') &&
+    !arTxt.includes('备用图床') &&
+    arSwitches.length === 2 &&
+    swBefore === 'false' &&
+    swAfter === 'true');
+  const origWinFetch = win.fetch;
+  let lastProbeOpts = null;
+  win.fetch = async (url, opts) => { lastProbeOpts = { url, opts }; return { ok: true, status: 200, headers: { get: () => 'text/html; charset=utf-8' } }; };
+  const probeHtml = await arMod.探测本地目录(win);
+  win.fetch = async () => ({ ok: true, status: 200, headers: { get: () => 'image/webp' } });
+  const probeWebp = await arMod.探测本地目录(win);
+  win.fetch = origWinFetch;
+  ok('探测本地目录携带 same-origin 并拒绝 HTML 200 假阳性',
+    !!lastProbeOpts && lastProbeOpts.opts && lastProbeOpts.opts.credentials === 'same-origin' &&
+    !probeHtml.ok && probeWebp.ok);
+  const origIDB = win.indexedDB;
+  const fakeBlob = new Blob(['webp']);
+  let createdBlobCount = 0;
+  const origCreateObj = win.URL && win.URL.createObjectURL;
+  if (!win.URL) win.URL = {};
+  win.URL.createObjectURL = (b) => { createdBlobCount += 1; return 'blob:mock/' + createdBlobCount; };
+  win.URL.revokeObjectURL = () => {};
+  win.indexedDB = {
+    open: () => {
+      const req = { result: { objectStoreNames: { contains: () => true }, transaction: () => ({ objectStore: () => ({ get: () => { const r = { result: { key: 'rescue.webp', blob: fakeBlob } }; queueMicrotask(() => r.onsuccess && r.onsuccess()); return r; } }) }) } };
+      queueMicrotask(() => req.onsuccess && req.onsuccess());
+      return req;
+    },
+  };
+  arMod.设本地包开关(win, true);
+  arMod.设图片缓存开关(win, true);
+  const rescueImg = makeEl('img');
+  let rescueFailed = false;
+  arMod.挂载弹性图(rescueImg, 'file/manfan/rescue.webp', { win, 回调失败: () => { rescueFailed = true; } });
+  // 本地失败 + 主图床失败后应回退 IndexedDB 缓存 blob 而不是直接报错
+  rescueImg.onerror();
+  rescueImg.onerror();
+  await new Promise((r) => setTimeout(r, 20));
+  arMod.设本地包开关(win, false);
+  win.indexedDB = origIDB;
+  if (origCreateObj) win.URL.createObjectURL = origCreateObj;
+  ok('挂载弹性图在本地与线上均失败后仍能从 IndexedDB 缓存兜底恢复',
+    !rescueFailed && String(rescueImg.src || '').startsWith('blob:mock/'));
+
   im3.销毁();
 
   /* P0/P1 回归：tokens 收敛、手机多行输入、setup:done 不报错、内嵌向导滚顶不弹 jumpBottom、dice 切卡隔离与销毁 */

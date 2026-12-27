@@ -83,8 +83,10 @@ export const 布局样式 = `
   background-color:var(--im-bg-main);
   color:var(--im-ivory);
   font-family:var(--sans);-webkit-font-smoothing:antialiased;
+  color-scheme:dark;
   overflow:hidden;
 }
+#${根ID}[data-theme="light"]{color-scheme:light}
 #${根ID} *{box-sizing:border-box;min-width:0}
 #${根ID}[data-hidden="1"]{display:none}
 
