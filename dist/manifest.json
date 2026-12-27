@@ -5,8 +5,8 @@
   "artifacts": {
     "manfan": {
       "file": "dist/manfan.bundle.js",
-      "bytes": 237871,
-      "sha256": "f6cfcaeed41a936d3499cd0201170f28ad8414d666f9f9722468834c5fd0c98f"
+      "bytes": 238014,
+      "sha256": "ddb73303480a2525d521b4c26989edbe87bf5ce7ecf60b336f375abe0b1372a5"
     }
   }
 }

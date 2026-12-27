@@ -919,6 +919,20 @@ ok('销毁沉浸模式后解绑全部消息事件',
   ok('挂载弹性图在本地与线上均失败后仍能从 IndexedDB 缓存兜底恢复',
     !rescueFailed && String(rescueImg.src || '').startsWith('blob:mock/'));
 
+  // 回归：默认线上模式下优先读 IndexedDB 缓存（零网络请求），缓存图损坏时自动回退主图床
+  win.indexedDB = { open: () => ({}) };
+  arMod.设本地包开关(win, false);
+  arMod.设图片缓存开关(win, true);
+  const cacheFirstImg = makeEl('img');
+  arMod.挂载弹性图(cacheFirstImg, 'file/manfan/rescue.webp', { win });
+  await new Promise((r) => setTimeout(r, 20));
+  const hitBlob = String(cacheFirstImg.src || '').startsWith('blob:mock/');
+  if (typeof cacheFirstImg.onerror === 'function') cacheFirstImg.onerror();
+  const fellBackToPrimary = cacheFirstImg.src === 'https://cloudflare-imgbed-6au.pages.dev/file/manfan/rescue.webp';
+  win.indexedDB = origIDB;
+  ok('默认模式优先从 IndexedDB 秒开图片，缓存图损坏自动回退主图床',
+    hitBlob && fellBackToPrimary);
+
   im3.销毁();
 
   /* P0/P1 回归：tokens 收敛、手机多行输入、setup:done 不报错、内嵌向导滚顶不弹 jumpBottom、dice 切卡隔离与销毁 */

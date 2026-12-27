@@ -148,11 +148,16 @@ export function 取图片候选链(relOrUrl, 额外备用 = [], win) {
   return 出;
 }
 
-function 开库(win) {
-  if (dbPromise) return dbPromise;
+function 取IDB(win) {
   const w = 取宿主(win);
   const idb = w && w.indexedDB ? w.indexedDB : (typeof indexedDB !== 'undefined' ? indexedDB : null);
-  if (!idb || typeof idb.open !== 'function') return Promise.resolve(null);
+  return idb && typeof idb.open === 'function' ? idb : null;
+}
+
+function 开库(win) {
+  if (dbPromise) return dbPromise;
+  const idb = 取IDB(win);
+  if (!idb) return Promise.resolve(null);
   dbPromise = new Promise((resolve) => {
     try {
       const req = idb.open(IDB_NAME, IDB_VER);
@@ -450,6 +455,7 @@ export function 挂载弹性图(img, relOrUrl, 选项 = {}) {
         结束失败();
         return;
       }
+      已试离线兜底 = true;
       idx = 0;
       img.src = 候选[0];
       return;
@@ -471,6 +477,19 @@ export function 挂载弹性图(img, relOrUrl, 选项 = {}) {
     if (mem) {
       已用缓存 = true;
       img.src = mem;
+      return;
+    }
+    if (取IDB(win)) {
+      读缓存图(缓存键, win).then((burl) => {
+        if (img._dmkImgTok !== 当前令牌 || 已结束) return;
+        if (burl) {
+          已用缓存 = true;
+          img.src = burl;
+        } else {
+          已试离线兜底 = true;
+          img.src = 候选[0];
+        }
+      });
       return;
     }
   }
