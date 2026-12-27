@@ -772,29 +772,6 @@ export function 构建离线与更新块({ doc, 元素, 提示, win }) {
     return wrap;
   };
 
-  // 本地目录开关 + 探测
-  const localRow = 元素('div', 'dmk-ar-row');
-  localRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;';
-  const localSwitch = 造滑块(读本地包开关(w), '优先本地 /user/files/manfan/', (checked) => {
-    设本地包开关(w, checked);
-    if (typeof 提示 === 'function') 提示(checked ? '已开启本地 /user/files/manfan/ 优先，刷新生效' : '已切回线上优先');
-  });
-  const probeBtn = 元素('button', 'dmk-ar-btn', '探测本地');
-  probeBtn.type = 'button';
-  probeBtn.style.cssText = btnStyle;
-  probeBtn.addEventListener('click', async () => {
-    probeBtn.disabled = true;
-    const r = await 探测本地目录(w);
-    probeBtn.disabled = false;
-    const msg = r.ok
-      ? '探测成功：找到本地资源（HTTP ' + r.status + '）'
-      : (r.error || '未找到 /user/files/manfan/world-s.webp（请放到 SillyTavern/data/<用户>/user/files/manfan/）');
-    if (typeof 提示 === 'function') 提示(msg);
-  });
-  localRow.appendChild(localSwitch);
-  localRow.appendChild(probeBtn);
-  box.appendChild(localRow);
-
   // 图片离线缓存开关
   const cacheRow = 元素('div', 'dmk-ar-row');
   cacheRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;';

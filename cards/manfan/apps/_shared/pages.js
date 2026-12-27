@@ -729,7 +729,7 @@ export function 创建页面渲染器(ctx) {
       额外备用: 额外备,
       回调失败: function () {
         if (img.parentNode) img.parentNode.removeChild(img);
-        inner.appendChild(元素('div', 'dmk-diag', '底图加载失败。检查网络、图床或本地 /user/files/manfan/。'));
+        inner.appendChild(元素('div', 'dmk-diag', '底图加载失败。请检查网络，或在设置中尝试「一键离线缓存」。'));
       },
       win,
     });

@@ -806,16 +806,17 @@ ok('销毁沉浸模式后解绑全部消息事件',
   if (arSwitches[0]) arSwitches[0].click();
   const swAfter = arSwitches[0] ? arSwitches[0].getAttribute('aria-checked') : '';
   if (arSwitches[0]) arSwitches[0].click();
-  ok('离线与更新设置块移除备用图床、含一键离线缓存并使用两个主题滑块',
+  ok('离线与更新设置块移除备用图床与本地探测行、含一键离线缓存并保留图片离线缓存滑块',
     arTxt.includes('离线资源与更新') &&
     arTxt.includes('检查更新') &&
     arTxt.includes('一键离线缓存') &&
-    arTxt.includes('探测本地') &&
+    !arTxt.includes('探测本地') &&
+    !arTxt.includes('优先本地') &&
     arTxt.includes('清空离线缓存') &&
     !arTxt.includes('备用图床') &&
-    arSwitches.length === 2 &&
-    swBefore === 'false' &&
-    swAfter === 'true');
+    arSwitches.length === 1 &&
+    swBefore === 'true' &&
+    swAfter === 'false');
   const shellSrc = fs.readFileSync(path.join(TMP, 'apps', 'shell', 'index.mjs'), 'utf8');
   ok('原生设置页已移除图床与数据两行调试信息',
     !shellSrc.includes('cloudflare-imgbed（自建）') && !shellSrc.includes('MVU stat_data（只读）'));
