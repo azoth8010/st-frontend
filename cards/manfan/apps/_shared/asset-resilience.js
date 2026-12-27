@@ -168,7 +168,7 @@ function 开库(win) {
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => { dbPromise = null; resolve(null); };
-      req.onblocked = () => resolve(null);
+      req.onblocked = () => { dbPromise = null; resolve(null); };
     } catch (e) {
       dbPromise = null;
       resolve(null);
@@ -237,24 +237,56 @@ async function 读所有缓存图索引(win) {
   });
 }
 
+async function 删缓存记录(key, win) {
+  if (!key) return false;
+  const db = await 开库(win);
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').delete(key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (e) {
+      resolve(false);
+    }
+  });
+}
+
 async function 写缓存记录(rec, win) {
   const db = await 开库(win);
   if (!db || !rec || !rec.key || !rec.blob) return false;
+  const w = 取宿主(win);
+  if (会话Blob缓存.has(rec.key)) {
+    const oldUrl = 会话Blob缓存.get(rec.key);
+    会话Blob缓存.delete(rec.key);
+    try { ((w && w.URL) || URL).revokeObjectURL(oldUrl); } catch (e) {}
+  }
   return new Promise((resolve) => {
     try {
       const tx = db.transaction('images', 'readwrite');
       const store = tx.objectStore('images');
       store.put(rec);
-      const allReq = store.getAll();
-      allReq.onsuccess = () => {
-        const list = Array.isArray(allReq.result) ? allReq.result : [];
-        if (list.length > MAX_IMG_CACHE) {
-          list.sort((a, b) => (a.at || 0) - (b.at || 0));
-          list.slice(0, list.length - MAX_IMG_CACHE).forEach((old) => {
-            if (old && old.key) store.delete(old.key);
-          });
-        }
+      const 淘汰 = () => {
+        const allReq = store.getAll();
+        allReq.onsuccess = () => {
+          const list = Array.isArray(allReq.result) ? allReq.result : [];
+          if (list.length > MAX_IMG_CACHE) {
+            list.sort((a, b) => (a.at || 0) - (b.at || 0));
+            list.slice(0, list.length - MAX_IMG_CACHE).forEach((old) => {
+              if (old && old.key) store.delete(old.key);
+            });
+          }
+        };
       };
+      if (typeof store.count === 'function') {
+        const cntReq = store.count();
+        cntReq.onsuccess = () => {
+          if ((Number(cntReq.result) || 0) > MAX_IMG_CACHE) 淘汰();
+        };
+      } else {
+        淘汰();
+      }
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
     } catch (e) {
@@ -266,7 +298,7 @@ async function 写缓存记录(rec, win) {
 async function 写缓存图(key, url, win) {
   if (!key || !url || !/^https?:\/\//i.test(url) || !读图片缓存开关(win)) return;
   const w = 取宿主(win);
-  const fetchFn = (w && w.fetch) || (typeof fetch === 'function' ? fetch : null);
+  const fetchFn = 取宿主Fetch(w);
   if (!fetchFn) return;
   try {
     const res = await fetchFn(url, { mode: 'cors', credentials: 'omit' });
@@ -293,7 +325,7 @@ async function 拉素材清单(win) {
   const w = 取宿主(win);
   const fetchFn = 取宿主Fetch(w);
   if (!fetchFn) return null;
-  for (const h of MANIFEST_HOSTS) {
+  const results = await Promise.all(MANIFEST_HOSTS.map(async (h, idx) => {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : 0;
     try {
@@ -301,16 +333,37 @@ async function 拉素材清单(win) {
         cache: 'no-store', credentials: 'omit', signal: ctrl ? ctrl.signal : undefined,
       });
       clearTimeout(timer);
-      if (!res || !res.ok) continue;
+      if (!res || !res.ok) return null;
       const json = await res.json();
       if (json && json.schema === 1 && json.repo === ASSETS_REPO && Array.isArray(json.files) && json.files.length > 0) {
-        return { version: String(json.version || ''), files: json.files, preferredHost: h };
+        return {
+          idx,
+          version: String(json.version || ''),
+          builtAt: Number(json.builtAt) || 0,
+          count: json.files.length,
+          files: json.files,
+          host: h,
+        };
       }
     } catch (e) {
       clearTimeout(timer);
     }
-  }
-  return null;
+    return null;
+  }));
+  const valid = results.filter(Boolean);
+  if (!valid.length) return null;
+  valid.sort((a, b) => (b.builtAt - a.builtAt) || (a.idx - b.idx));
+  const best = valid[0];
+  const preferredHosts = valid
+    .filter((r) => r.builtAt === best.builtAt && r.version === best.version && r.count === best.count)
+    .map((r) => r.host);
+  return {
+    version: best.version,
+    builtAt: best.builtAt,
+    files: best.files,
+    preferredHost: best.host,
+    preferredHosts,
+  };
 }
 
 export async function 一键离线缓存(win, 选项 = {}) {
@@ -323,7 +376,9 @@ export async function 一键离线缓存(win, 选项 = {}) {
   if (!mf) return { ok: false, total: 0, skipped: 0, downloaded: 0, failed: 0, aborted: false, error: '素材清单暂不可达' };
 
   const total = mf.files.length;
-  const hosts = [mf.preferredHost].concat(MANIFEST_HOSTS.filter((h) => h.prefix !== mf.preferredHost.prefix));
+  const pref = Array.isArray(mf.preferredHosts) && mf.preferredHosts.length ? mf.preferredHosts : [mf.preferredHost];
+  const prefPrefixes = new Set(pref.map((h) => h.prefix));
+  const hosts = pref.concat(MANIFEST_HOSTS.filter((h) => !prefPrefixes.has(h.prefix)));
   const idxMap = await 读所有缓存图索引(w);
   const 待下 = [];
   let skipped = 0;
@@ -451,6 +506,7 @@ export function 挂载弹性图(img, relOrUrl, 选项 = {}) {
     if (已用缓存) {
       已用缓存 = false;
       会话Blob缓存.delete(缓存键);
+      删缓存记录(缓存键, win);
       if (已试离线兜底) {
         结束失败();
         return;
@@ -524,9 +580,9 @@ export async function 探测本地目录(win) {
 
 async function 拉取清单(repo, win) {
   const w = 取宿主(win);
-  const fetchFn = (w && w.fetch) || (typeof fetch === 'function' ? fetch : null);
+  const fetchFn = 取宿主Fetch(w);
   if (!fetchFn) return null;
-  for (const h of MANIFEST_HOSTS) {
+  const results = await Promise.all(MANIFEST_HOSTS.map(async (h, idx) => {
     const url = h.raw
       ? `${h.prefix}${repo}/main/dist/manifest.json?t=${Date.now()}`
       : `${h.prefix}${repo}@main/dist/manifest.json?t=${Date.now()}`;
@@ -535,17 +591,29 @@ async function 拉取清单(repo, win) {
     try {
       const res = await fetchFn(url, { cache: 'no-store', credentials: 'omit', signal: ctrl ? ctrl.signal : undefined });
       clearTimeout(timer);
-      if (!res || !res.ok) continue;
+      if (!res || !res.ok) return null;
       const json = await res.json();
       const art = json && json.artifacts && json.artifacts.manfan;
       if (json && json.schema === 1 && json.repo === repo && art && /^[0-9a-f]{64}$/i.test(String(art.sha256 || ''))) {
-        return { version: String(json.version || ''), sha256: String(art.sha256).toLowerCase(), bytes: Number(art.bytes) || 0, host: h.prefix };
+        return {
+          idx,
+          version: String(json.version || ''),
+          sha256: String(art.sha256).toLowerCase(),
+          bytes: Number(art.bytes) || 0,
+          builtAt: Number(json.builtAt) || 0,
+          host: h.prefix,
+        };
       }
     } catch (e) {
       clearTimeout(timer);
     }
-  }
-  return null;
+    return null;
+  }));
+  const valid = results.filter(Boolean);
+  if (!valid.length) return null;
+  valid.sort((a, b) => (b.builtAt - a.builtAt) || (a.idx - b.idx));
+  const best = valid[0];
+  return { version: best.version, sha256: best.sha256, bytes: best.bytes, builtAt: best.builtAt, host: best.host };
 }
 
 export async function 检查远端更新(win) {

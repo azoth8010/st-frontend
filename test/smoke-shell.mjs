@@ -852,6 +852,7 @@ ok('销毁沉浸模式后解绑全部消息事件',
               oncomplete: null, onerror: null,
               objectStore: () => ({
                 getAll: () => { const r = { result: Array.from(savedMap.values()) }; queueMicrotask(() => { r.onsuccess && r.onsuccess(); tx.oncomplete && tx.oncomplete(); }); return r; },
+                count: () => { const r = { result: savedMap.size }; queueMicrotask(() => r.onsuccess && r.onsuccess()); return r; },
                 get: (k) => { const r = { result: savedMap.get(k) }; queueMicrotask(() => r.onsuccess && r.onsuccess()); return r; },
                 put: (rec) => { savedMap.set(rec.key, rec); queueMicrotask(() => tx.oncomplete && tx.oncomplete()); },
                 delete: (k) => { savedMap.delete(k); },
@@ -889,6 +890,84 @@ ok('销毁沉浸模式后解绑全部消息事件',
     win.crypto = origCrypto;
     ok('一键离线缓存支持 SHA-256 增量跳过并拦截字节不符文件',
       syncRes.total === 3 && syncRes.skipped === 1 && syncRes.downloaded === 1 && syncRes.failed === 1 && savedMap.has('good.webp') && !savedMap.has('bad.webp'));
+  }
+  /* 回归：严格校验 window.fetch this 绑定 + 并发比较 builtAt 选取最新清单 + onload 写入缓存不报 Illegal invocation */
+  {
+    const savedMap = new Map();
+    const origIDB3 = win.indexedDB;
+    const origFetch3 = win.fetch;
+    const origVers = win.__DMK_VERSIONS__;
+    const oldSha = '1'.repeat(64);
+    const newSha = '2'.repeat(64);
+    const sampleBytes = new Blob([Buffer.from('RIFF\x18\x00\x00\x00WEBPVP8 strict-bind-ok')]);
+    let illegalInvoked = false;
+    let putCalled = false;
+    win.__DMK_VERSIONS__ = {
+      'azoth8010/st-frontend': { version: '1.1.0', sha256: oldSha, source: 'pin' },
+    };
+    win.indexedDB = {
+      open: () => {
+        const db = {
+          objectStoreNames: { contains: () => true },
+          transaction: () => {
+            const tx = {
+              oncomplete: null, onerror: null,
+              objectStore: () => ({
+                get: (k) => { const r = { result: savedMap.get(k) }; queueMicrotask(() => r.onsuccess && r.onsuccess()); return r; },
+                put: (rec) => { putCalled = true; savedMap.set(rec.key, rec); queueMicrotask(() => tx.oncomplete && tx.oncomplete()); },
+                count: () => { const r = { result: savedMap.size }; queueMicrotask(() => r.onsuccess && r.onsuccess()); return r; },
+                getAll: () => { const r = { result: Array.from(savedMap.values()) }; queueMicrotask(() => r.onsuccess && r.onsuccess()); return r; },
+                delete: (k) => { savedMap.delete(k); },
+              }),
+            };
+            return tx;
+          },
+        };
+        const req = { result: db };
+        queueMicrotask(() => req.onsuccess && req.onsuccess());
+        return req;
+      },
+    };
+    win.fetch = async function (url) {
+      if (this !== win) {
+        illegalInvoked = true;
+        throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+      }
+      const u = String(url);
+      if (u.includes('manifest.json')) {
+        const m = u.match(/gh\/([^@/]+(?:\/[^@/]+)?)/);
+        const repoName = m ? m[1] : (u.includes('st-frontend') ? 'azoth8010/st-frontend' : (u.includes('jinshouzhi') ? 'azoth8010/jinshouzhi' : 'azoth8010/st-setup'));
+        if (u.includes('testingcf.jsdelivr.net')) {
+          return { ok: true, json: async () => ({ schema: 1, repo: repoName, version: '1.1.0', builtAt: 1000, artifacts: { manfan: { file: 'dist/manfan.bundle.js', bytes: 100, sha256: oldSha } } }) };
+        }
+        if (u.includes('cdn.jsdelivr.net')) {
+          return { ok: true, json: async () => ({ schema: 1, repo: repoName, version: '1.1.1', builtAt: 2000, artifacts: { manfan: { file: 'dist/manfan.bundle.js', bytes: 200, sha256: newSha } } }) };
+        }
+        return { ok: false, status: 503 };
+      }
+      if (u.includes('strict-bind.webp')) {
+        return { ok: true, blob: async () => sampleBytes };
+      }
+      return { ok: false, status: 404 };
+    };
+    const arModStrict = await import(pathToFileURL(path.join(TMP, 'apps', '_shared', 'asset-resilience.mjs')).href + '?strict=1');
+    const updRes = await arModStrict.检查远端更新(win);
+    const sfItem = updRes.items.find((x) => x.repo === 'azoth8010/st-frontend');
+    arModStrict.设本地包开关(win, false);
+    arModStrict.设图片缓存开关(win, true);
+    const strictImg = makeEl('img');
+    arModStrict.挂载弹性图(strictImg, 'https://cloudflare-imgbed-6au.pages.dev/file/manfan/strict-bind.webp', { win });
+    await new Promise((r) => setTimeout(r, 15));
+    if (typeof strictImg.onload === 'function') strictImg.onload();
+    await new Promise((r) => setTimeout(r, 40));
+    win.indexedDB = origIDB3;
+    win.fetch = origFetch3;
+    win.__DMK_VERSIONS__ = origVers;
+    ok('严格 window.fetch this 绑定下检查远端更新并发取最新 builtAt 且写缓存图正常落盘',
+      !illegalInvoked &&
+      !!sfItem && sfItem.status === 'update' && sfItem.remoteVersion === '1.1.1' && sfItem.remoteSha === newSha.slice(0, 7) &&
+      putCalled && savedMap.has('strict-bind.webp'),
+      { illegalInvoked, sfItem, putCalled, hasKey: savedMap.has('strict-bind.webp'), src: strictImg.src });
   }
   const origIDB = win.indexedDB;
   const fakeBlob = new Blob(['webp']);
