@@ -19,6 +19,7 @@ export const AUTO_UPDATE_KEY = 'dmk:autoUpdate';
 export const IDB_NAME = 'dmk-asset-cache-v1';
 export const IDB_VER = 1;
 export const MAX_IMG_CACHE = 200;
+export const MAX_IMG_BYTES = 45 * 1024 * 1024;
 export const ASSETS_REPO = 'azoth8010/st-assets';
 export const ASSETS_FILES_REL = 'cards/manfan/files/';
 export const ASSETS_MANIFEST_REL = 'cards/manfan/manifest.json';
@@ -26,6 +27,8 @@ export const ASSETS_MANIFEST_REL = 'cards/manfan/manifest.json';
 const ASSETS_FALLBACK_HOSTS = [
   'https://testingcf.jsdelivr.net/gh/',
   'https://gcore.jsdelivr.net/gh/',
+  'https://cdn.jsdelivr.net/gh/',
+  'https://fastly.jsdelivr.net/gh/',
 ];
 
 const MANIFEST_HOSTS = [
@@ -175,7 +178,17 @@ function 开库(win) {
         if (!db.objectStoreNames.contains('bundles')) db.createObjectStore('bundles', { keyPath: 'key' });
         if (!db.objectStoreNames.contains('images')) db.createObjectStore('images', { keyPath: 'key' });
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        if (db) {
+          db.onversionchange = () => {
+            try { db.close(); } catch (e) {}
+            dbPromise = null;
+          };
+          db.onclose = () => { dbPromise = null; };
+        }
+        resolve(db);
+      };
       req.onerror = () => { dbPromise = null; resolve(null); };
       req.onblocked = () => { dbPromise = null; resolve(null); };
     } catch (e) {
@@ -334,22 +347,22 @@ async function 写缓存记录(rec, win) {
         const allReq = store.getAll();
         allReq.onsuccess = () => {
           const list = Array.isArray(allReq.result) ? allReq.result : [];
-          if (list.length > MAX_IMG_CACHE) {
+          let totalBytes = list.reduce((sum, item) => sum + (Number(item && item.size) || (item && item.blob && item.blob.size) || 0), 0);
+          if (list.length > MAX_IMG_CACHE || totalBytes > MAX_IMG_BYTES) {
             list.sort((a, b) => (a.at || 0) - (b.at || 0));
-            list.slice(0, list.length - MAX_IMG_CACHE).forEach((old) => {
-              if (old && old.key) store.delete(old.key);
-            });
+            let remain = list.length;
+            for (const old of list) {
+              if (remain <= MAX_IMG_CACHE && totalBytes <= MAX_IMG_BYTES) break;
+              if (old && old.key) {
+                store.delete(old.key);
+                remain -= 1;
+                totalBytes -= (Number(old.size) || (old.blob && old.blob.size) || 0);
+              }
+            }
           }
         };
       };
-      if (typeof store.count === 'function') {
-        const cntReq = store.count();
-        cntReq.onsuccess = () => {
-          if ((Number(cntReq.result) || 0) > MAX_IMG_CACHE) 淘汰();
-        };
-      } else {
-        淘汰();
-      }
+      淘汰();
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
     } catch (e) {
@@ -363,18 +376,27 @@ async function 写缓存图(key, url, win) {
   const w = 取宿主(win);
   const fetchFn = 取宿主Fetch(w);
   if (!fetchFn) return;
-  try {
-    const res = await fetchFn(url, { mode: 'cors', credentials: 'omit' });
-    if (!res || !res.ok) return;
-    const blob = await res.blob();
-    if (!blob || blob.size < 16 || blob.size > 4 * 1024 * 1024) return;
-    let sha256 = '';
-    if (typeof blob.arrayBuffer === 'function') {
-      const dig = await 计算BlobSHA256(await blob.arrayBuffer(), w);
-      if (dig) sha256 = dig;
-    }
-    await 写缓存记录({ key, blob, sha256, url, size: blob.size, at: Date.now() }, w);
-  } catch (e) { /* 离线或跨域限制，静默跳过 */ }
+  // 若图片来自主图床，后台缓存优先走 st-assets，避免冷缓存首次浏览产生双倍主图床流量
+  const fn = 提取文件名(key) || 提取文件名(url);
+  const isMainHost = 图床 && String(url).startsWith(图床);
+  const targets = isMainHost && fn
+    ? [ASSETS_FALLBACK_HOSTS[0] + ASSETS_REPO + '@main/' + ASSETS_FILES_REL + fn, url]
+    : [url];
+  for (const target of targets) {
+    try {
+      const res = await fetchFn(target, { mode: 'cors', credentials: 'omit' });
+      if (!res || !res.ok) continue;
+      const blob = await res.blob();
+      if (!blob || blob.size < 16 || blob.size > 4 * 1024 * 1024) continue;
+      let sha256 = '';
+      if (typeof blob.arrayBuffer === 'function') {
+        const dig = await 计算BlobSHA256(await blob.arrayBuffer(), w);
+        if (dig) sha256 = dig;
+      }
+      await 写缓存记录({ key, blob, sha256, url: target, size: blob.size, at: Date.now() }, w);
+      return;
+    } catch (e) { /* 离线或跨域限制，试下一源 */ }
+  }
 }
 
 function 拼素材地址(host, rel, bust) {
@@ -795,6 +817,24 @@ export async function 升级远端脚本(win, items) {
   return { ok: failed === 0, updated, failed, results };
 }
 
+export async function 退回卡内锁版(win) {
+  const w = 取宿主(win);
+  设自动更新开关(w, false);
+  const db = await 开库(w);
+  if (!db) return { ok: true, idb: false };
+  await new Promise((resolve) => {
+    try {
+      const tx = db.transaction('bundles', 'readwrite');
+      tx.objectStore('bundles').clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch (e) {
+      resolve();
+    }
+  });
+  return { ok: true, idb: true };
+}
+
 export async function 清空离线缓存(win) {
   const w = 取宿主(win);
   let revoked = 0;
@@ -804,7 +844,7 @@ export async function 清空离线缓存(win) {
   会话Blob缓存.clear();
   try {
     if (w && w.localStorage) {
-      ['dmk:cdn:frontend', 'dmk:cdn:jinshouzhi', 'dmk:cdn:setup', 'dmk:cdn:mvu', 'dmk:cdn:zod'].forEach((k) => {
+      ['dmk:cdn:frontend', 'dmk:cdn:jinshouzhi', 'dmk:cdn:setup', 'dmk:cdn:mvu', 'dmk:cdn:mvu_zod'].forEach((k) => {
         w.localStorage.removeItem(k);
       });
     }
@@ -976,7 +1016,19 @@ export function 构建离线与更新块({ doc, 元素, 提示, win }) {
       提示(checked ? '已开启自动更新脚本：下次刷新将自动拉取最新版' : '已锁定当前脚本版本：仅手动点「升级到最新版」才会更新');
     }
   });
+  const rollbackBtn = 元素('button', 'dmk-ar-btn dmk-ar-rollback', '退回卡内版本');
+  rollbackBtn.type = 'button';
+  rollbackBtn.style.cssText = btnStyle;
+  rollbackBtn.title = '关闭自动更新并清除已升级脚本缓存（保留已缓存图片），刷新后恢复卡内锁定版本';
+  rollbackBtn.addEventListener('click', async () => {
+    rollbackBtn.disabled = true;
+    await 退回卡内锁版(w);
+    upgradeBtn.style.display = 'none';
+    rollbackBtn.disabled = false;
+    if (typeof 提示 === 'function') 提示('已清除脚本缓存并锁定版本（图片缓存保留），刷新页面即退回卡内版本');
+  });
   autoRow.appendChild(autoSwitch);
+  autoRow.appendChild(rollbackBtn);
   box.appendChild(autoRow);
 
   // 图片离线缓存开关

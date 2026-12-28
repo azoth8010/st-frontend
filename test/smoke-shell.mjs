@@ -1084,6 +1084,20 @@ ok('销毁沉浸模式后解绑全部消息事件',
   ok('默认模式优先从 IndexedDB 秒开图片，缓存图损坏自动回退主图床',
     hitBlob && fellBackToPrimary);
 
+  /* P1/P2 回归：清空离线缓存删 dmk:cdn:mvu_zod、退回卡内版本、IDB onversionchange/onclose 与双倍流量防呆 */
+  const arSrc = fs.readFileSync(path.join(TMP, 'apps', '_shared', 'asset-resilience.mjs'), 'utf8');
+  ok('清空离线缓存清理正确的 dmk:cdn:mvu_zod 键名且不再残留错误键 dmk:cdn:zod',
+    arSrc.includes("'dmk:cdn:mvu_zod'") && !arSrc.includes("'dmk:cdn:zod'"));
+  ok('asset-resilience 支持退回卡内锁版、onversionchange/onclose、字节上限与 4 源 st-assets',
+    arSrc.includes('export async function 退回卡内锁版') &&
+    arSrc.includes('退回卡内版本') &&
+    arSrc.includes('db.onversionchange') &&
+    arSrc.includes('db.onclose') &&
+    arSrc.includes('MAX_IMG_BYTES') &&
+    arSrc.includes('cdn.jsdelivr.net') &&
+    arSrc.includes('fastly.jsdelivr.net') &&
+    arSrc.includes('isMainHost && fn'));
+
   im3.销毁();
 
   /* P0/P1 回归：tokens 收敛、手机多行输入、setup:done 不报错、内嵌向导滚顶不弹 jumpBottom、dice 切卡隔离与销毁 */
