@@ -1411,9 +1411,12 @@ export function 挂载沉浸() {
       if (text.includes('【开局向导】')) return true;
       if ((mesid === '0' || mesid === 0) && !isUser) {
         if (text.includes('冒险者登记')) return true;
+        /* 预制开场白（alternate_greetings）自带大段正文与状态栏 iframe，不能被误判成建档向导 */
+        const 去壳文本 = text.replace(/显示前端代码块[\s\S]*/g, '').trim();
+        const 有正文 = 去壳文本.length >= 120;
         /* 酒馆助手把 #0 渲染在 iframe 内，父文档查不到 #mf-setup 且 textContent 为空 */
-        if (mesEl.querySelector && mesEl.querySelector('iframe, .TH-render')) return true;
-        if (!读已发建档() && !text.trim()) return true;
+        if (!有正文 && mesEl.querySelector && mesEl.querySelector('iframe, .TH-render')) return true;
+        if (!读已发建档() && !去壳文本) return true;
       }
     } catch (e) {}
     return false;
@@ -1495,15 +1498,15 @@ export function 挂载沉浸() {
   }
 
   function 渲染空态向导卡(s, allMes) {
-    const 仅首楼 = allMes.length === 1 && (是向导首楼(allMes[0]) || String(allMes[0].getAttribute && allMes[0].getAttribute('mesid')) === '0' || !!win.__DMK_SETUP_LOADER__);
+    const 首楼是向导 = allMes.length === 1 && 是向导首楼(allMes[0]);
     const 已发建档 = 读已发建档();
-    const 需要建档 = !已发建档 && (仅首楼 || allMes.length === 0 || !s || !s.就绪);
+    const 需要建档 = !已发建档 && (首楼是向导 || allMes.length === 0 || !s || !s.就绪);
     if (需要建档 || 向导已结束) {
       const embedded = 挂载内嵌向导();
       if (embedded) return embedded;
 
       const card = 元素('div', 'im-empty-story');
-      const 有首楼向导 = 仅首楼 || allMes.some(是向导首楼);
+      const 有首楼向导 = 首楼是向导 || allMes.some(是向导首楼);
       if (有首楼向导 && 向导重试次数 < 15 && !已销毁) {
         card.appendChild(元素('b', null, '冒险者登记 · 正在载入'));
         card.appendChild(元素('p', null, '正在连接首楼建档向导，稍候片刻即可直接在此完成建档。'));
@@ -1522,7 +1525,7 @@ export function 挂载沉浸() {
       }
 
       card.appendChild(元素('b', null, '冒险者登记 · 尚未建档'));
-      card.appendChild(元素('p', null, 仅首楼
+      card.appendChild(元素('p', null, 首楼是向导
         ? '未检测到运行中的建档向导入口。可以切回原生完成建档，或等首楼脚本载入后再试。'
         : '当前变量还没初始化。先切回原生模式完成首楼建档，或检查 MVU 与 [initvar] 是否就位。'));
       const btn = 元素('button', 'im-empty-act', '切回原生完成建档 →');

@@ -1257,6 +1257,39 @@ ok('销毁沉浸模式后解绑全部消息事件',
   ok('触发内嵌向导 setup:done 回调不抛错', !doneThrew);
   imWiz.销毁();
 
+  /* 回归：alternate_greetings 预制开场白（#0 含大段正文 + 状态栏 iframe + stat_data 就绪，未发建档消息）不得误弹向导 */
+  {
+    const ag0 = makeEl('div');
+    ag0.className = 'mes';
+    ag0.setAttribute('mesid', '0');
+    ag0.setAttribute('is_user', 'false');
+    const ag0Text = makeEl('div');
+    ag0Text.className = 'mes_text';
+    const ag0Long = '海风翻过梅里尼村低矮的石墙，吹散广场角落滞留的潮气。上午的阳光斜落在墓园中央的灰白石门上，门楣原有的雕纹已被海风磨平，门洞下的石阶一路向下收窄，没入清冷的阴影。石墙边钉着几块旧木牌，贴着失踪者名单、寄存价目表和边角微翘的告示。'.repeat(2);
+    ag0Text.appendChild(doc.createTextNode(ag0Long));
+    const fakeIframe = makeEl('iframe');
+    ag0Text.appendChild(fakeIframe);
+    ag0.appendChild(ag0Text);
+    ag0.querySelector = (s) => (s === '.mes_text' ? ag0Text : (s.includes('iframe') ? fakeIframe : null));
+    let agMountCount = 0;
+    win.__DMK_SETUP_LOADER__ = {
+      版本: 'test',
+      挂载() { agMountCount += 1; return { 设定主题() {}, 销毁() {} }; },
+    };
+    globalThis.getVariables = (opt) => (opt && opt.type === 'chat' ? {} : { stat_data: stat });
+    chatBox.querySelectorAll = () => [ag0];
+    const imAg = imMod.挂载沉浸();
+    imAg.显示();
+    imAg.切换页面('剧情');
+    const imAgRoot = doc.getElementById('dmk-immersion');
+    const agHasWiz = imAgRoot ? 遍历(imAgRoot, (n) => String(n.className).includes('im-wizard-host'), []).length > 0 : false;
+    const agHasStory = imAgRoot ? 全文(imAgRoot).includes('梅里尼村') : false;
+    ok('预制开场白 #0（大段正文 + 状态栏 iframe + 变量就绪）直接渲染剧情且不误弹向导',
+      agMountCount === 0 && !agHasWiz && agHasStory,
+      { agMountCount, agHasWiz, agHasStory });
+    imAg.销毁();
+  }
+
   const diceMod = await import(pathToFileURL(path.join(TMP, 'dice.mjs')).href);
   let injectCount = 0;
   let uninjectCount = 0;
