@@ -1401,22 +1401,46 @@ export function 挂载沉浸() {
     return Array.prototype.slice.call(chat.querySelectorAll('.mes'));
   }
 
+  function 取楼层净文本(mesEl) {
+    if (!mesEl) return '';
+    try {
+      const root = (mesEl.querySelector && mesEl.querySelector('.mes_text')) || mesEl;
+      const parts = [];
+      const 走 = (node) => {
+        if (!node) return;
+        if (node.nodeType === 3) {
+          const s = String(node.nodeValue !== undefined ? node.nodeValue : (node.textContent || ''));
+          if (s && s.trim()) parts.push(s.trim());
+          return;
+        }
+        if (node.nodeType !== 1) return;
+        const tag = String(node.tagName || '').toUpperCase();
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'PRE' || tag === 'CODE' || tag === 'IFRAME' || tag === 'TEXTAREA' || tag === 'NOSCRIPT') return;
+        if (node.classList && (node.classList.contains('TH-render') || node.classList.contains('custom-TH-render') || node.classList.contains('mf-precheck') || node.classList.contains('mz-sb') || node.classList.contains('custom-mz-sb') || node.classList.contains('mz-var') || node.classList.contains('custom-mz-var'))) return;
+        Array.prototype.forEach.call(node.childNodes || [], 走);
+      };
+      走(root);
+      return parts.join(' ').replace(/显示前端代码块[\s\S]*/g, '').replace(/\s+/g, ' ').trim();
+    } catch (e) {
+      return '';
+    }
+  }
+
   function 是向导首楼(mesEl) {
     if (!mesEl) return false;
     try {
-      if (mesEl.querySelector && mesEl.querySelector('#mf-setup')) return true;
+      if (mesEl.querySelector && (mesEl.querySelector('#mf-setup') || mesEl.querySelector('.mf-precheck'))) return true;
       const mesid = mesEl.getAttribute ? mesEl.getAttribute('mesid') : null;
       const isUser = mesEl.getAttribute ? mesEl.getAttribute('is_user') === 'true' : false;
       const text = String(mesEl.textContent || '');
-      if (text.includes('【开局向导】')) return true;
+      if (text.includes('【开局向导】') || text.includes('正在载入建档向导') || text.includes('若此处只看到文字或代码块')) return true;
       if ((mesid === '0' || mesid === 0) && !isUser) {
         if (text.includes('冒险者登记')) return true;
-        /* 预制开场白（alternate_greetings）自带大段正文与状态栏 iframe，不能被误判成建档向导 */
-        const 去壳文本 = text.replace(/显示前端代码块[\s\S]*/g, '').trim();
-        const 有正文 = 去壳文本.length >= 120;
-        /* 酒馆助手把 #0 渲染在 iframe 内，父文档查不到 #mf-setup 且 textContent 为空 */
-        if (!有正文 && mesEl.querySelector && mesEl.querySelector('iframe, .TH-render')) return true;
-        if (!读已发建档() && !去壳文本) return true;
+        /* 只统计 .mes_text 内剔除 script/style/iframe/TH-render/mf-precheck 后的净正文，防宿主时间戳与渲染壳干扰 */
+        const 净文 = 取楼层净文本(mesEl);
+        const 有正文 = 净文.length >= 80;
+        if (!有正文 && mesEl.querySelector && mesEl.querySelector('iframe, .TH-render, .custom-TH-render')) return true;
+        if (!读已发建档() && !有正文) return true;
       }
     } catch (e) {}
     return false;
@@ -1498,9 +1522,10 @@ export function 挂载沉浸() {
   }
 
   function 渲染空态向导卡(s, allMes) {
-    const 首楼是向导 = allMes.length === 1 && 是向导首楼(allMes[0]);
     const 已发建档 = 读已发建档();
-    const 需要建档 = !已发建档 && (首楼是向导 || allMes.length === 0 || !s || !s.就绪);
+    const 首楼是向导 = allMes.length === 1 && 是向导首楼(allMes[0]);
+    const 无正文待建档 = !已发建档 && allMes.length === 1 && 取楼层净文本(allMes[0]).length < 80;
+    const 需要建档 = !已发建档 && (首楼是向导 || 无正文待建档 || allMes.length === 0 || !s || !s.就绪);
     if (需要建档 || 向导已结束) {
       const embedded = 挂载内嵌向导();
       if (embedded) return embedded;

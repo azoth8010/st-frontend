@@ -1288,6 +1288,36 @@ ok('销毁沉浸模式后解绑全部消息事件',
       agMountCount === 0 && !agHasWiz && agHasStory,
       { agMountCount, agHasWiz, agHasStory });
     imAg.销毁();
+
+    /* 回归：真实宿主 #0 向导带时间戳/按钮/.TH-render/<script>/mf-precheck 长噪音时仍必须挂载向导 */
+    const wz0 = makeEl('div');
+    wz0.className = 'mes';
+    wz0.setAttribute('mesid', '0');
+    wz0.setAttribute('is_user', 'false');
+    const wzMeta = makeEl('div');
+    wzMeta.appendChild(doc.createTextNode('迷宫饭 December 28, 2026 7:27 PM '.repeat(5)));
+    wz0.appendChild(wzMeta);
+    const wzText = makeEl('div');
+    wzText.className = 'mes_text';
+    const thWrap = makeEl('div');
+    thWrap.className = 'TH-render';
+    thWrap.appendChild(doc.createTextNode('正在载入脚本与页面内容，请稍候片刻...'.repeat(8)));
+    wzText.appendChild(thWrap);
+    wz0.appendChild(wzText);
+    wz0.querySelector = (s) => (s === '.mes_text' ? wzText : (s.includes('.TH-render') ? thWrap : null));
+    let wzMountCount = 0;
+    win.__DMK_SETUP_LOADER__ = {
+      版本: 'test',
+      挂载() { wzMountCount += 1; return { 设定主题() {}, 销毁() {} }; },
+    };
+    chatBox.querySelectorAll = () => [wz0];
+    const imWz2 = imMod.挂载沉浸();
+    imWz2.显示();
+    imWz2.切换页面('剧情');
+    ok('向导 #0 外壳带时间戳与 TH-render 长噪音（且 stat_data 已预填）仍正常挂载内嵌向导',
+      wzMountCount === 1,
+      { wzMountCount });
+    imWz2.销毁();
   }
 
   const diceMod = await import(pathToFileURL(path.join(TMP, 'dice.mjs')).href);
