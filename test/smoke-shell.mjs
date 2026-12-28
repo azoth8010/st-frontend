@@ -1040,6 +1040,54 @@ ok('销毁沉浸模式后解绑全部消息事件',
       upgRes.ok && upgRes.updated === 1 && upgRes.failed === 0 &&
       !!stored && stored.sha256 === payloadSha && stored.builtAt === 2000 && stored.bytes.byteLength === payloadBuf.length,
       { upgRes, hasStored: !!stored, shaOk: stored && stored.sha256 === payloadSha, builtAt: stored && stored.builtAt });
+
+    /* 回归：当前楼层未运行 st-setup（__DMK_VERSIONS__ 缺失）时，检查远端更新应回退读取 IDB bundles 并识别旧版为 update */
+    const oldSetupSha = 'a'.repeat(64);
+    const newSetupSha = 'b'.repeat(64);
+    const origIDB5 = win.indexedDB;
+    const origFetch5 = win.fetch;
+    const origVers5 = win.__DMK_VERSIONS__;
+    win.__DMK_VERSIONS__ = {};
+    win.indexedDB = {
+      open: () => {
+        const dbObj = {
+          objectStoreNames: { contains: () => true },
+          transaction: () => ({
+            objectStore: () => ({
+              get: (k) => {
+                const r = {
+                  result: k === 'azoth8010/st-setup'
+                    ? { key: k, version: '1.1.0', sha256: oldSetupSha, builtAt: 1000, bytes: new Uint8Array([1, 2, 3]) }
+                    : undefined,
+                };
+                queueMicrotask(() => r.onsuccess && r.onsuccess());
+                return r;
+              },
+            }),
+          }),
+        };
+        const req = { result: dbObj };
+        queueMicrotask(() => req.onsuccess && req.onsuccess());
+        return req;
+      },
+    };
+    win.fetch = async (url) => {
+      const u = String(url);
+      if (u.includes('azoth8010/st-setup') && u.includes('manifest.json')) {
+        return { ok: true, json: async () => ({ schema: 1, repo: 'azoth8010/st-setup', version: '1.2.1', builtAt: 2000, artifacts: { manfan: { file: 'dist/manfan.bundle.js', bytes: 10, sha256: newSetupSha } } }) };
+      }
+      return { ok: false, status: 404 };
+    };
+    const arModFb = await import(pathToFileURL(path.join(TMP, 'apps', '_shared', 'asset-resilience.mjs')).href + '?fb=1');
+    const updFb = await arModFb.检查远端更新(win);
+    const setupFb = updFb.items.find((x) => x.repo === 'azoth8010/st-setup');
+    win.indexedDB = origIDB5;
+    win.fetch = origFetch5;
+    win.__DMK_VERSIONS__ = origVers5;
+    ok('组件未在当前楼层运行时检查远端更新回退读 IDB bundles 识别旧版并标记 update',
+      !!setupFb && setupFb.localVersion === '1.1.0' && setupFb.localSha === oldSetupSha.slice(0, 7) &&
+      setupFb.localSource === 'idb-cached' && setupFb.status === 'update' && setupFb.remoteVersion === '1.2.1',
+      { setupFb });
   }
   const origIDB = win.indexedDB;
   const fakeBlob = new Blob(['webp']);

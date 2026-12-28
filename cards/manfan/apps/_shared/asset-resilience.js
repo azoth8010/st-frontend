@@ -714,12 +714,53 @@ async function 拉取清单(repo, win) {
   };
 }
 
+function 取本地版本表(win) {
+  const out = {};
+  const 合并 = (src) => {
+    if (!src || typeof src !== 'object') return;
+    Object.keys(src).forEach((k) => { if (src[k]) out[k] = src[k]; });
+  };
+  try { if (typeof window !== 'undefined' && window.__DMK_VERSIONS__) 合并(window.__DMK_VERSIONS__); } catch (e) {}
+  try { const w = 取宿主(win); if (w && w.__DMK_VERSIONS__) 合并(w.__DMK_VERSIONS__); } catch (e) {}
+  return out;
+}
+
+export async function 读缓存脚本包(repo, win) {
+  const db = await 开库(win);
+  if (!db || !repo) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction('bundles', 'readonly');
+      const req = tx.objectStore('bundles').get(repo);
+      req.onsuccess = () => {
+        const rec = req.result;
+        if (!rec || !rec.sha256) { resolve(null); return; }
+        resolve({
+          repo,
+          version: String(rec.version || '未知'),
+          sha256: String(rec.sha256).toLowerCase(),
+          bytes: rec.bytes ? (rec.bytes.byteLength || 0) : 0,
+          builtAt: Number(rec.builtAt) || 0,
+          source: 'idb-cached',
+        });
+      };
+      req.onerror = () => resolve(null);
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
+
 export async function 检查远端更新(win) {
   const w = 取宿主(win);
-  const locals = (w && w.__DMK_VERSIONS__) || {};
+  const locals = 取本地版本表(w);
   const items = [];
   for (const c of 组件清单) {
-    const loc = locals[c.repo] || null;
+    let loc = locals[c.repo] || null;
+    if (!loc || !loc.sha256) {
+      const cached = await 读缓存脚本包(c.repo, w);
+      if (cached && cached.sha256) loc = cached;
+    }
     const rem = await 拉取清单(c.repo, w);
     let status = 'unreachable';
     if (rem) {
@@ -893,7 +934,7 @@ export function 构建离线与更新块({ doc, 元素, 提示, win }) {
   // 当前已加载版本摘要
   const verInfo = 元素('div', 'dmk-ar-vers');
   verInfo.style.cssText = 'display:flex;flex-direction:column;gap:2px;font-size:11px;opacity:.82;line-height:1.5;';
-  const locals = (w && w.__DMK_VERSIONS__) || {};
+  const 缓存补录 = {};
   let 最近清单项 = null;
   const 绘版本 = (items) => {
     while (verInfo.firstChild) verInfo.removeChild(verInfo.firstChild);
@@ -901,27 +942,41 @@ export function 构建离线与更新块({ doc, 元素, 提示, win }) {
       const autoOn = 读自动更新开关(w);
       items.forEach((it) => {
         const tag = it.status === 'latest' ? '已最新'
-          : it.status === 'update'
-            ? (autoOn
-              ? `有新版 ${it.remoteVersion} (${it.remoteSha})，刷新生效`
-              : `有新版 ${it.remoteVersion} (${it.remoteSha})，点「升级到最新版」写入`)
-            : it.status === 'unknown-local' ? `远端 ${it.remoteVersion} (${it.remoteSha})`
-              : '远端不可达';
-        const line = 元素('div', null, `${it.label}：${it.localVersion} (${it.localSha}) · ${tag}`);
+          : it.status === 'upgraded'
+            ? `已写入新版 ${it.remoteVersion} (${it.remoteSha})，刷新生效`
+            : it.status === 'update'
+              ? (autoOn
+                ? `有新版 ${it.remoteVersion} (${it.remoteSha})，刷新生效`
+                : `有新版 ${it.remoteVersion} (${it.remoteSha})，点「升级到最新版」写入`)
+              : it.status === 'unknown-local' ? `远端 ${it.remoteVersion} (${it.remoteSha})`
+                : '远端不可达';
+        const srcTxt = it.localSource ? ` · ${it.localSource}` : '';
+        const line = 元素('div', null, `${it.label}：${it.localVersion} (${it.localSha}${srcTxt}) · ${tag}`);
         verInfo.appendChild(line);
       });
       return;
     }
+    const locals = 取本地版本表(w);
     组件清单.forEach((c) => {
-      const loc = locals[c.repo];
+      const loc = locals[c.repo] || 缓存补录[c.repo] || null;
       const txt = loc
         ? `${c.label}：${loc.version || '未知'} (${String(loc.sha256 || '').slice(0, 7) || '—'}${loc.source ? ' · ' + loc.source : ''})`
-        : `${c.label}：未登记（旧版 loader 或未加载）`;
+        : `${c.label}：未登记（当前页面未运行该组件或无本地缓存）`;
       verInfo.appendChild(元素('div', null, txt));
     });
   };
   绘版本(null);
   box.appendChild(verInfo);
+  // 若当前楼层未运行某个组件（如在预制开场上未加载 st-setup），后台静默补读一次 IDB bundles 版本信息
+  Promise.all(组件清单.map(async (c) => {
+    const locals = 取本地版本表(w);
+    if (locals[c.repo] && locals[c.repo].sha256) return false;
+    const cached = await 读缓存脚本包(c.repo, w);
+    if (cached && cached.sha256) { 缓存补录[c.repo] = cached; return true; }
+    return false;
+  })).then((hits) => {
+    if (!最近清单项 && hits.some(Boolean)) 绘版本(null);
+  }).catch(() => {});
 
   updBtn.addEventListener('click', async () => {
     updBtn.disabled = true;
@@ -953,7 +1008,7 @@ export function 构建离线与更新块({ doc, 元素, 提示, win }) {
         upgradeBtn.style.display = 'none';
         if (Array.isArray(最近清单项)) {
           const okRepos = new Set(r.results.filter((x) => x.ok).map((x) => x.repo));
-          最近清单项 = 最近清单项.map((it) => (okRepos.has(it.repo) ? Object.assign({}, it, { status: 'latest' }) : it));
+          最近清单项 = 最近清单项.map((it) => (okRepos.has(it.repo) ? Object.assign({}, it, { status: 'upgraded' }) : it));
           绘版本(最近清单项);
         }
         if (typeof 提示 === 'function') 提示(`已下载并验签 ${r.updated} 个组件，刷新网页即生效`);
