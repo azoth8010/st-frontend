@@ -667,17 +667,17 @@ function 创建音频引擎(win) {
         return true;
 
       case 'cook_canon':
-        // 灶台命中原作菜（0.64s）：温润铸铁锅盖轻叩 + 柔和有锅气的热油滋啦
-        播音调({ type: 'sine', delay: 0, dur: 0.24, attack: 0.008, freq: 523.25, freqEnd: 510, filterFreq: 1500, gain: 0.095 });
-        播音调({ type: 'triangle', delay: 0, dur: 0.18, attack: 0.008, freq: 783.99, filterFreq: 1450, gain: 0.045 });
-        播噪声脉冲({ noise: 'pink', delay: 0.09, dur: 0.48, attack: 0.08, filterType: 'bandpass', filterFreq: 1950, filterQ: 1.3, gain: 0.095 });
-        播噪声脉冲({ noise: 'white', delay: 0.14, dur: 0.36, attack: 0.07, filterType: 'bandpass', filterFreq: 2450, filterQ: 1.8, gain: 0.042 });
+        // 灶台命中原作菜（0.64s）：温润铸铁锅盖轻叩 + 柔和有锅气的热油滋啦（响度与其他 SFX 统一）
+        播音调({ type: 'sine', delay: 0, dur: 0.24, attack: 0.008, freq: 523.25, freqEnd: 510, filterFreq: 1500, gain: 0.115 });
+        播音调({ type: 'triangle', delay: 0, dur: 0.18, attack: 0.008, freq: 783.99, filterFreq: 1450, gain: 0.055 });
+        播噪声脉冲({ noise: 'pink', delay: 0.09, dur: 0.48, attack: 0.08, filterType: 'bandpass', filterFreq: 1950, filterQ: 1.3, gain: 0.145 });
+        播噪声脉冲({ noise: 'white', delay: 0.14, dur: 0.36, attack: 0.07, filterType: 'bandpass', filterFreq: 2450, filterQ: 1.8, gain: 0.065 });
         return true;
 
       case 'cook_orig':
-        // 灶台原创菜（0.34s）：柔和木勺轻敲锅沿两声（收柔防耳机刺耳）
-        播音调({ type: 'triangle', delay: 0, dur: 0.14, attack: 0.01, freq: 392, freqEnd: 350, filterFreq: 1150, gain: 0.095 });
-        播音调({ type: 'triangle', delay: 0.125, dur: 0.19, attack: 0.01, freq: 466.16, freqEnd: 430, filterFreq: 1250, gain: 0.09 });
+        // 灶台原创菜（0.34s）：柔和木勺轻敲锅沿两声（响度统一）
+        播音调({ type: 'triangle', delay: 0, dur: 0.14, attack: 0.01, freq: 392, freqEnd: 350, filterFreq: 1150, gain: 0.11 });
+        播音调({ type: 'triangle', delay: 0.125, dur: 0.19, attack: 0.01, freq: 466.16, freqEnd: 430, filterFreq: 1250, gain: 0.105 });
         return true;
 
       case 'camp':
@@ -706,29 +706,29 @@ function 创建音频引擎(win) {
         return true;
 
       case 'card_open':
-        // 点开图鉴 CG / 场景全图灯箱：轻柔展开插画纸页沙沙声（不抢戏）
-        播噪声脉冲({ noise: 'pink', delay: 0.00, dur: 0.21, attack: 0.055, filterType: 'bandpass', filterFreq: 1380, filterQ: 1.5, gain: 0.085 });
-        播噪声脉冲({ noise: 'white', delay: 0.06, dur: 0.14, attack: 0.04, filterType: 'bandpass', filterFreq: 2250, filterQ: 1.9, gain: 0.032 });
+        // 点开图鉴 CG / 场景全图灯箱：轻柔展开插画纸页沙沙声（提亮增益追平其他交互音）
+        播噪声脉冲({ noise: 'pink', delay: 0.00, dur: 0.22, attack: 0.05, filterType: 'bandpass', filterFreq: 1380, filterQ: 1.4, gain: 0.21 });
+        播噪声脉冲({ noise: 'white', delay: 0.055, dur: 0.15, attack: 0.035, filterType: 'bandpass', filterFreq: 2200, filterQ: 1.8, gain: 0.095 });
         return true;
 
       case 'recipe_pick':
-        // 料理页点「原作菜推荐 → 选用」：轻快纸签落定 + 柔和木点
-        播噪声脉冲({ noise: 'pink', delay: 0.00, dur: 0.075, attack: 0.014, filterType: 'bandpass', filterFreq: 1650, filterQ: 2.0, gain: 0.075 });
-        播音调({ type: 'triangle', delay: 0.012, dur: 0.105, attack: 0.008, freq: 523.25, freqEnd: 587.33, filterFreq: 1350, gain: 0.065 });
+        // 料理页点「原作菜推荐 → 选用」：轻快纸签落定 + 柔和木点（响度统一）
+        播噪声脉冲({ noise: 'pink', delay: 0.00, dur: 0.085, attack: 0.014, filterType: 'bandpass', filterFreq: 1650, filterQ: 1.9, gain: 0.145 });
+        播音调({ type: 'triangle', delay: 0.012, dur: 0.115, attack: 0.008, freq: 523.25, freqEnd: 587.33, filterFreq: 1350, gain: 0.105 });
         return true;
 
       case 'cue_recipe_canon':
         // 回合结算新解锁原作菜：温润马林巴式开锅四音短旋律（降亮度不刺耳）
         [349.23, 440, 523.25, 659.25].forEach(function (f, i) {
-          播音调({ type: 'triangle', delay: i * 0.095, dur: 0.40, attack: 0.018, freq: f, filterFreq: 1450, gain: 0.088 });
-          播音调({ type: 'sine', delay: i * 0.095, dur: 0.46, attack: 0.024, freq: f * 1.5, filterFreq: 1550, gain: 0.018 });
+          播音调({ type: 'triangle', delay: i * 0.095, dur: 0.40, attack: 0.018, freq: f, filterFreq: 1450, gain: 0.092 });
+          播音调({ type: 'sine', delay: i * 0.095, dur: 0.46, attack: 0.024, freq: f * 1.5, filterFreq: 1550, gain: 0.02 });
         });
         return true;
 
       case 'cue_recipe_orig':
-        // 回合结算新解锁原创菜：温和两音提示（柔化高频）
-        播音调({ type: 'triangle', delay: 0, dur: 0.28, attack: 0.018, freq: 392, filterFreq: 1350, gain: 0.082 });
-        播音调({ type: 'triangle', delay: 0.13, dur: 0.36, attack: 0.018, freq: 523.25, filterFreq: 1450, gain: 0.082 });
+        // 回合结算新解锁原创菜：温和两音提示（响度与原作菜齐平）
+        播音调({ type: 'triangle', delay: 0, dur: 0.28, attack: 0.018, freq: 392, filterFreq: 1350, gain: 0.092 });
+        播音调({ type: 'triangle', delay: 0.13, dur: 0.36, attack: 0.018, freq: 523.25, filterFreq: 1450, gain: 0.092 });
         return true;
 
       case 'cue_warn':
@@ -880,7 +880,7 @@ function 创建音频引擎(win) {
       const g = ctx.createGain();
       try {
         g.gain.setValueAtTime(0.0001, t0);
-        g.gain.linearRampToValueAtTime(0.032, t0 + dur * 0.45);
+        g.gain.linearRampToValueAtTime(0.045, t0 + dur * 0.45);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       } catch (e) { /* 忽略 */ }
       安全连线(s, flt);
@@ -972,7 +972,7 @@ function 创建音频引擎(win) {
           osc.frequency.setValueAtTime(nt[1], t);
           osc.frequency.exponentialRampToValueAtTime(nt[2], t + nt[3]);
           g.gain.setValueAtTime(0.0001, t);
-          g.gain.linearRampToValueAtTime(0.036, t + 0.018);
+          g.gain.linearRampToValueAtTime(0.068, t + 0.018);
           g.gain.exponentialRampToValueAtTime(0.0001, t + nt[3]);
         } catch (e) { /* 忽略 */ }
         安全连线(osc, g);
@@ -1039,7 +1039,7 @@ function 创建音频引擎(win) {
         flt.frequency.value = gr[2] + (Math.random() - 0.5) * 400;
         flt.Q.value = 干柴裂 ? 2.4 : 3.6;
         const g = ctx.createGain();
-        const pk = (0.065 + Math.random() * 0.055) * gr[1];
+        const pk = (0.082 + Math.random() * 0.062) * gr[1];
         try {
           g.gain.setValueAtTime(0.0001, t);
           g.gain.linearRampToValueAtTime(pk, t + 0.0018);
@@ -1067,7 +1067,7 @@ function 创建音频引擎(win) {
       flt.frequency.value = 大颗 ? (820 + Math.random() * 480) : (1250 + Math.random() * 1050);
       flt.Q.value = 大颗 ? 3.2 : 2.2;
       const g = ctx.createGain();
-      const pk = 大颗 ? (0.065 + Math.random() * 0.035) : (0.032 + Math.random() * 0.036);
+      const pk = 大颗 ? (0.082 + Math.random() * 0.042) : (0.046 + Math.random() * 0.042);
       try {
         g.gain.setValueAtTime(0.0001, t);
         g.gain.linearRampToValueAtTime(pk, t + 0.003);
@@ -1081,45 +1081,45 @@ function 创建音频引擎(win) {
     }
 
     if (key === 'campfire') {
-      // 营火微响（营地）：彻底砍掉大风底，炭火暖底极低 + 清晰火星噼啪与干柴连珠微爆
-      挂循环噪声('brown', 'lowpass', 95, 0.7, 0.022, 0.24, 12);
+      // 营火微响（营地）：彻底砍掉大风底，炭火暖底温和托底 + 清晰火星噼啪与干柴连珠微爆
+      挂循环噪声('brown', 'lowpass', 100, 0.7, 0.036, 0.24, 14);
       timers.push(设时(function () { if (!已停 && !已销毁) 火星噼啪(false); }, 180));
       timers.push(设时(function () { if (!已停 && !已销毁) 火星噼啪(true); }, 680));
       排程粒子(240, 820, function () { 火星噼啪(false); });
       排程粒子(1800, 4100, function () { 火星噼啪(true); });
     } else if (key === 'breeze') {
-      // 林风叶响（第2层尖塔之森 / 地面晴阴）：去掉离散扫地脉冲，用两层互质慢周期连续高频轻纱平滑呼吸
-      挂阵风或波浪('pink', 'bandpass', 2450, 1.35, 0.002, 0.022, 0.073, 420);
-      挂阵风或波浪('pink', 'bandpass', 3600, 1.55, 0.001, 0.015, 0.113, 480);
+      // 林风叶响（第2层尖塔之森 / 地面晴阴）：双层互质慢周期连续高频轻纱平滑呼吸（拉齐底噪响度）
+      挂阵风或波浪('pink', 'bandpass', 2450, 1.35, 0.005, 0.046, 0.073, 420);
+      挂阵风或波浪('pink', 'bandpass', 3600, 1.55, 0.003, 0.032, 0.113, 480);
     } else if (key === 'rain') {
-      // 轻雨落檐（地面雨/雷天）：极轻柔细雨底幕 + 点状屋檐大小雨珠
-      挂循环噪声('pink', 'bandpass', 1250, 0.65, 0.034, 0.11, 130);
-      挂循环噪声('pink', 'lowpass', 320, 0.7, 0.018, 0.07, 40);
+      // 轻雨落檐（地面雨/雷天）：柔和细雨底幕 + 点状屋檐大小雨珠（拉齐底噪响度）
+      挂循环噪声('pink', 'bandpass', 1250, 0.65, 0.046, 0.11, 130);
+      挂循环噪声('pink', 'lowpass', 320, 0.7, 0.026, 0.07, 40);
       排程粒子(150, 480, function () { 檐角雨点(false); });
       排程粒子(1400, 3200, function () { 檐角雨点(true); });
     } else if (key === 'water') {
-      // 湖水滴答（第4层湖）：极静谧地下湖洞窟 + 清亮带回声的自然滴水 + 极稀疏深水低暗涌（彻底去除沙地拖动感）
-      挂循环噪声('brown', 'lowpass', 110, 0.6, 0.012, 0.06, 12);
-      timers.push(设时(function () { if (!已停 && !已销毁) 自然水滴(0.115, true); }, 260));
-      排程粒子(1250, 2900, function () { 自然水滴(0.095 + Math.random() * 0.04, true); });
+      // 湖水滴答（第4层湖）：极静谧地下湖洞窟 + 清亮带回声的自然滴水 + 稀疏深水低暗涌
+      挂循环噪声('brown', 'lowpass', 115, 0.6, 0.018, 0.06, 12);
+      timers.push(设时(function () { if (!已停 && !已销毁) 自然水滴(0.125, true); }, 260));
+      排程粒子(1250, 2900, function () { 自然水滴(0.105 + Math.random() * 0.04, true); });
       排程粒子(5800, 10500, 湖面暗涌);
     } else if (key === 'blizzard') {
-      // 冰道寒风（第6层暴风雪地下水道）：全卡唯一真正的坑道拐弯寒风
-      挂阵风或波浪('pink', 'bandpass', 480, 1.8, 0.024, 0.115, 0.16, 260);
-      挂阵风或波浪('brown', 'lowpass', 240, 0.8, 0.032, 0.105, 0.09, 95);
+      // 冰道寒风（第6层暴风雪地下水道）：收轻防切层震耳，与其他底噪保持同一舒适档位
+      挂阵风或波浪('pink', 'bandpass', 480, 1.8, 0.018, 0.078, 0.16, 220);
+      挂阵风或波浪('brown', 'lowpass', 240, 0.8, 0.022, 0.072, 0.09, 80);
     } else if (key === 'clockwork') {
       // 古代机械（第7层古代矮人都市）：温暖极轻空气底 + 缓慢沉稳（1.15s 单拍）冷钢钟表走时
-      挂循环噪声('brown', 'lowpass', 92, 0.65, 0.022, 0.05, 10);
+      挂循环噪声('brown', 'lowpass', 92, 0.65, 0.024, 0.05, 10);
       timers.push(设时(function () { if (!已停 && !已销毁) 机械钟摆(); }, 250));
       排程粒子(1150, 1150, 机械钟摆);
     } else if (key === 'garden') {
-      // 静园鸟鸣（第8层希斯路之家）：风声压到极低空气感，主角归还给宁静遥远的鸟啼
-      挂阵风或波浪('pink', 'bandpass', 680, 1.5, 0.001, 0.014, 0.10, 110);
+      // 静园鸟鸣（第8层希斯路之家）：轻柔空气底 + 清晰遥远的鸟啼
+      挂阵风或波浪('pink', 'bandpass', 680, 1.5, 0.003, 0.022, 0.10, 110);
       timers.push(设时(function () { if (!已停 && !已销毁) 远方鸟鸣(); }, 480));
       排程粒子(2600, 5600, 远方鸟鸣);
     } else if (key === 'hush') {
-      // 静谧空廊（第1/3/5层 & 黄金之乡风停结界村）：极轻干燥空气静谧感，阅读零打扰
-      挂循环噪声('brown', 'lowpass', 125, 0.65, 0.026, 0.05, 16);
+      // 静谧空廊（第1/3/5层 & 黄金之乡风停结界村）：温和可感知的极轻干燥空气静谧感
+      挂循环噪声('brown', 'lowpass', 145, 0.65, 0.055, 0.05, 18);
     }
 
     const stop = function (立即) {

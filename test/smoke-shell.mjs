@@ -120,6 +120,10 @@ const doc = {
   },
   querySelector(sel) {
     if (sel === '#send_textarea') return 输入框;
+    if (sel === '#dmk-immersion .im-input') {
+      const im = 遍历(body, (n) => n.id === 'dmk-immersion', [])[0];
+      return im ? (遍历(im, (n) => String(n.className).includes('im-input'), [])[0] || null) : null;
+    }
     return 遍历(body, (n) => n.id === sel.slice(1), [])[0] || null;
   },
 };
@@ -1615,6 +1619,37 @@ ok('销毁沉浸模式后解绑全部消息事件',
     && !!imAudioPane && imAudioPane.classList.contains('is-active')
     && !!imGenPane && !imGenPane.classList.contains('is-active'),
     { tabs: imSetTabs.length, panes: imSetPanes.length });
+
+  // 回归：沉浸模式下在「料理 / 世界」页点做菜或前往，写入沉浸底栏 .im-input（不写原生 #send_textarea）且自动切回「剧情」页并聚焦
+  {
+    const imCloseSet = imAudRoot ? 遍历(imAudRoot, (n) => String(n.className).includes('im-set-x'), [])[0] : null;
+    if (imCloseSet) imCloseSet.click();
+    输入框.value = '';
+    const imInput = imAudRoot ? 遍历(imAudRoot, (n) => String(n.className).includes('im-input'), [])[0] : null;
+    let imInputFocused = 0;
+    if (imInput) {
+      imInput.value = '';
+      imInput.focus = () => { imInputFocused += 1; };
+      imInput.setSelectionRange = () => {};
+    }
+    imAud.切换页面('料理');
+    const cookSendBtn = imAudRoot ? 遍历(imAudRoot, (n) => n.tagName === 'BUTTON' && 全文(n).includes('填进输入框'), [])[0] : null;
+    if (cookSendBtn) cookSendBtn.click();
+    const afterCookVal = imInput ? imInput.value : '';
+    const afterCookNative = 输入框.value;
+    const afterCookPage = imAud.状态.页;
+    ok('沉浸模式灶台「填进输入框」写进沉浸底栏 .im-input（不污染原生输入框）并自动切回剧情页聚焦',
+      afterCookVal.includes('〔料理｜') && afterCookNative === '' && afterCookPage === '剧情' && imInputFocused >= 1,
+      { afterCookVal, afterCookNative, afterCookPage, imInputFocused });
+
+    imAud.切换页面('世界');
+    const goBtn = imAudRoot ? 遍历(imAudRoot, (n) => n.tagName === 'BUTTON' && 全文(n).includes('前往此处'), [])[0] : null;
+    if (goBtn) goBtn.click();
+    ok('沉浸模式地图「前往此处」追加写进沉浸底栏 .im-input 且自动切回剧情页',
+      !!imInput && imInput.value.includes('我前往') && 输入框.value === '' && imAud.状态.页 === '剧情' && imInputFocused >= 2,
+      { imVal: imInput && imInput.value, nativeVal: 输入框.value, page: imAud.状态.页, imInputFocused });
+  }
+
   imAud.销毁();
 
   // 原生设置页 4 页签分组切换

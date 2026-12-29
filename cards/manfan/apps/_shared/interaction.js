@@ -61,6 +61,7 @@ export function 轻提示(消息) {
 
 /**
  * 把文本追加到玩家输入框，不覆盖已有内容，不自动发送。
+ * 沉浸模式下优先写入沉浸底栏输入框，并自动切回「剧情」页聚焦；原生模式写 #send_textarea。
  * 返回 true / false。失败时尝试复制到剪贴板并给提示。
  */
 export function 写入输入框(文本, 选项) {
@@ -68,13 +69,22 @@ export function 写入输入框(文本, 选项) {
   const 内容 = String(文本 || '').trim();
   if (!内容) return false;
   try {
+    const 窗 = 宿主窗();
     const 文档 = 宿主文档();
-    const 输入框 = 文档.querySelector('#send_textarea');
+    const 处于沉浸 = !!(文档.body && typeof 文档.body.getAttribute === 'function'
+      && 文档.body.getAttribute('data-dmk-mode') === 'immersion');
+    const 沉浸框 = 处于沉浸 && typeof 文档.querySelector === 'function'
+      ? 文档.querySelector('#dmk-immersion .im-input')
+      : null;
+    const 输入框 = 沉浸框 || (typeof 文档.querySelector === 'function' ? 文档.querySelector('#send_textarea') : null);
     if (!输入框) return 回退复制(内容, '没找到输入框，已复制文本');
     const 现有 = String(输入框.value || '').replace(/\s+$/, '');
     输入框.value = 现有 ? 现有 + '\n' + 内容 : 内容;
+    if (沉浸框 && 窗 && 窗.__DMK_IMMERSION__ && typeof 窗.__DMK_IMMERSION__.切换页面 === 'function') {
+      try { 窗.__DMK_IMMERSION__.切换页面('剧情'); } catch (e) { /* 忽略 */ }
+    }
     try {
-      输入框.dispatchEvent(new (宿主窗().Event || Event)('input', { bubbles: true }));
+      输入框.dispatchEvent(new (窗.Event || Event)('input', { bubbles: true }));
     } catch (e) { /* 某些宿主不派发也没关系，值已经写进去 */ }
     try { 输入框.focus(); } catch (e) { /* 忽略 */ }
     try { 输入框.setSelectionRange(输入框.value.length, 输入框.value.length); } catch (e) { /* 忽略 */ }
