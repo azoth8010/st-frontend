@@ -328,6 +328,7 @@ export function 创建灯箱控制器(opts) {
 
   function 开(名, it) {
     关();
+    播放音效('card_open');
     const 直链 = (it && typeof it.url === 'string' && it.url) ? it.url : '';
     const full = 直链 || 菜原图地址(名);
     const thumb = 直链 ? '' : 菜缩略图地址(名);
@@ -1055,6 +1056,7 @@ export function 创建页面渲染器(ctx) {
           btn.appendChild(left);
           btn.appendChild(元素('em', null, '选用 →'));
           btn.addEventListener('click', function () {
+            播放音效('recipe_pick');
             状态.灶台主材 = x.主材;
             状态.灶台做法 = x.做法;
             请求渲染();

@@ -143,10 +143,18 @@ const 样式 = `
   background:var(--slip);color:var(--ink);border-top:4px solid var(--crimson);
   box-shadow:var(--panel-shadow);display:none;flex-direction:column}
 .dmk-set.dmk-on{display:flex}
-.dmk-set-hd{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;
+.dmk-set-hd{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;
   padding:12px 16px;background:var(--ribbon);color:var(--ribbon-ink)}
 .dmk-set-hd b{font:700 14.5px var(--serif);letter-spacing:.12em}
+.dmk-set-tabs{display:flex;gap:0;background:var(--slip);border-bottom:1px solid var(--hairline-strong);padding:0 12px}
+.dmk-set-tab{flex:1;min-height:36px;padding:6px 4px;border:0;border-bottom:2px solid transparent;background:transparent;
+  color:var(--ink-3,var(--ink-2));font:700 12.5px/1.2 var(--serif);letter-spacing:.06em;cursor:pointer;white-space:nowrap;
+  transition:color 120ms,border-color 120ms;-webkit-tap-highlight-color:transparent}
+.dmk-set-tab:hover{color:var(--ink)}
+.dmk-set-tab[aria-selected="true"]{color:var(--crimson);border-bottom-color:var(--crimson)}
 .dmk-set-bd{padding:12px 16px 16px}
+.dmk-set-pane{display:none;flex-direction:column;gap:8px}
+.dmk-set-pane.is-active{display:flex}
 .dmk-set .dmk-row{align-items:center;justify-content:space-between}
 .dmk-set .dmk-row .v{text-align:right}
 .dmk-switch{width:52px;height:30px;border-radius:15px;border:1px solid var(--hairline-strong);
@@ -595,14 +603,51 @@ export function 挂载() {
     back.addEventListener('click', 关设置);
     hd.appendChild(back);
 
+    const setTabs = 元素('div', 'dmk-set-tabs');
+    setTabs.setAttribute('role', 'tablist');
+    setTabs.setAttribute('aria-label', '设置分组');
+    const tabDefs = [
+      { id: 'general', label: '常规' },
+      { id: 'dice', label: '骰池' },
+      { id: 'audio', label: '音频' },
+      { id: 'cache', label: '缓存与更新' },
+    ];
+    const paneMap = Object.create(null);
+    const tabBtnMap = Object.create(null);
     const bd = 元素('div', 'dmk-set-bd');
 
+    function 切设置页(id) {
+      tabDefs.forEach(function (t) {
+        const on = t.id === id;
+        if (tabBtnMap[t.id]) tabBtnMap[t.id].setAttribute('aria-selected', String(on));
+        if (paneMap[t.id]) paneMap[t.id].classList.toggle('is-active', on);
+      });
+    }
+
+    tabDefs.forEach(function (t) {
+      const b = 元素('button', 'dmk-set-tab', t.label);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('data-set-tab', t.id);
+      b.setAttribute('aria-selected', String(t.id === 'general'));
+      b.addEventListener('click', function () { 切设置页(t.id); });
+      tabBtnMap[t.id] = b;
+      setTabs.appendChild(b);
+
+      const pane = 元素('div', 'dmk-set-pane' + (t.id === 'general' ? ' is-active' : ''));
+      pane.setAttribute('role', 'tabpanel');
+      pane.setAttribute('data-set-pane', t.id);
+      paneMap[t.id] = pane;
+      bd.appendChild(pane);
+    });
+
+    // 1. 常规：界面模式、外观
     const 行模 = 元素('div', 'dmk-row');
     行模.appendChild(元素('span', 'k', '界面模式'));
     const 模钮 = 元素('button', 'dmk-btn', '切到沉浸模式');
     模钮.addEventListener('click', function () { 关设置(); 进入沉浸模式(); });
     行模.appendChild(模钮);
-    bd.appendChild(行模);
+    paneMap.general.appendChild(行模);
 
     const 行主 = 元素('div', 'dmk-row');
     行主.appendChild(元素('span', 'k', '外观'));
@@ -613,8 +658,9 @@ export function 挂载() {
       刷新设置主题字();
     });
     行主.appendChild(设置主题Btn);
-    bd.appendChild(行主);
+    paneMap.general.appendChild(行主);
 
+    // 2. 骰池：暗骰池开关 + 16 格预览
     const 开关 = 元素('button', 'dmk-switch' + (状态.骰子 ? ' dmk-on' : ''));
     开关.setAttribute('aria-label', '骰子开关');
     开关.setAttribute('aria-pressed', String(!!状态.骰子));
@@ -627,17 +673,21 @@ export function 挂载() {
     const 行骰 = 元素('div', 'dmk-row');
     行骰.appendChild(元素('span', 'k', '暗骰池'));
     行骰.appendChild(开关);
-    bd.appendChild(行骰);
+    paneMap.dice.appendChild(行骰);
 
     设置骰池块 = 构建暗骰池预览块({ doc, 元素, 清空, 读池, 掷一轮, 订阅骰池, 骰子已开 });
-    bd.appendChild(设置骰池块.node);
+    设置骰池块.node.style.borderBottom = '0';
+    paneMap.dice.appendChild(设置骰池块.node);
 
+    // 3. 音频
     设置音频块 = 构建音频控制块({ doc, 元素, win, 提示: 交互.轻提示 });
-    bd.appendChild(设置音频块.node);
+    paneMap.audio.appendChild(设置音频块.node);
 
-    bd.appendChild(构建离线与更新块({ doc, 元素, 提示: 交互.轻提示, win }));
+    // 4. 缓存与更新
+    paneMap.cache.appendChild(构建离线与更新块({ doc, 元素, 提示: 交互.轻提示, win }));
 
     card.appendChild(hd);
+    card.appendChild(setTabs);
     card.appendChild(bd);
     设置层.appendChild(card);
     root.appendChild(设置层);

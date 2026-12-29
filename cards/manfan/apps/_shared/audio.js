@@ -42,39 +42,44 @@ export const 默认音频配置 = {
 };
 
 const 音频样式 = `
-.dmk-aud-box{display:flex;flex-direction:column;gap:10px;padding:8px 0 10px;
-  border-bottom:1px solid var(--hairline,var(--im-outline-var,rgba(128,128,128,.22)))}
+.dmk-aud-box{display:flex;flex-direction:column;gap:10px;padding:4px 0 6px;
+  color:var(--im-ivory,var(--ink,#1d2024))}
 .dmk-aud-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .dmk-aud-lbl{display:flex;flex-direction:column;gap:2px;min-width:0}
-.dmk-aud-lbl b{font:700 13px/1.35 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;color:inherit}
-.dmk-aud-lbl small{font:11.5px/1.4 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;opacity:.72}
+.dmk-aud-lbl b{font:700 13px/1.35 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;
+  color:var(--im-ivory,var(--ink,#1d2024))}
+.dmk-aud-lbl small{font:500 11.5px/1.45 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;
+  color:var(--im-muted,var(--ink-3,#5c6166));opacity:1}
 .dmk-aud-sw{width:48px;height:26px;border-radius:13px;flex:0 0 48px;padding:0;cursor:pointer;position:relative;
   border:1px solid var(--hairline-strong,var(--im-outline,rgba(128,128,128,.4)));
   background:var(--tint,var(--im-track-bg,rgba(128,128,128,.18)));
   -webkit-tap-highlight-color:transparent;transition:background 120ms ease,border-color 120ms ease}
 .dmk-aud-sw::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
-  background:var(--ink-2,var(--im-ivory-2,#888));transition:left 120ms ease,background 120ms ease}
+  background:var(--ink-2,var(--im-ivory-2,#555));transition:left 120ms ease,background 120ms ease}
 .dmk-aud-sw[aria-pressed="true"]{background:var(--ok,#2e8555);border-color:var(--ok,#2e8555)}
 .dmk-aud-sw[aria-pressed="true"]::after{left:24px;background:#fff}
-.dmk-aud-sub{display:flex;flex-direction:column;gap:9px;padding-top:4px;
+.dmk-aud-sub{display:flex;flex-direction:column;gap:9px;padding-top:6px;
   border-top:1px dashed var(--hairline,var(--im-outline-var,rgba(128,128,128,.22)))}
-.dmk-aud-sub.is-off{opacity:.52}
+.dmk-aud-sub.is-off{opacity:.58}
 .dmk-aud-vol{display:flex;align-items:center;gap:8px;font:12px/1.2 sans-serif}
-.dmk-aud-vol span{flex:0 0 auto;opacity:.75;font-size:11.5px}
+.dmk-aud-vol span{flex:0 0 auto;font-size:11.5px;color:var(--im-ivory-2,var(--ink-2,#3d4146))}
 .dmk-aud-vol input[type="range"]{flex:1;min-width:0;accent-color:var(--crimson,var(--im-crimson,#bd1f46));cursor:pointer}
-.dmk-aud-vol em{flex:0 0 34px;text-align:right;font-style:normal;font-variant-numeric:tabular-nums;font-size:11.5px;opacity:.78}
+.dmk-aud-vol em{flex:0 0 34px;text-align:right;font-style:normal;font-variant-numeric:tabular-nums;
+  font-size:11.5px;color:var(--im-muted,var(--ink-3,#5c6166))}
 .dmk-aud-chips{display:flex;flex-wrap:wrap;gap:5px}
 .dmk-aud-chip{min-height:26px;padding:0 9px;cursor:pointer;font:600 11.5px/1 sans-serif;
   border:1px solid var(--hairline-strong,var(--im-outline,rgba(128,128,128,.35)));
-  background:transparent;color:inherit;transition:background 120ms,color 120ms,border-color 120ms;
+  background:transparent;color:var(--im-ivory,var(--ink,#1d2024));
+  transition:background 120ms,color 120ms,border-color 120ms;
   -webkit-tap-highlight-color:transparent}
 .dmk-aud-chip[aria-pressed="true"]{background:var(--crimson,var(--im-crimson,#bd1f46));
   border-color:var(--crimson,var(--im-crimson,#bd1f46));color:#fff}
-.dmk-aud-status{font:11.5px/1.45 sans-serif;opacity:.76}
+.dmk-aud-status{font:500 11.5px/1.45 sans-serif;color:var(--im-muted,var(--ink-3,#5c6166));opacity:1}
 .dmk-aud-tests{display:flex;flex-wrap:wrap;gap:6px;padding-top:2px}
 .dmk-aud-test{min-height:26px;padding:0 9px;cursor:pointer;font:600 11.5px/1 sans-serif;
   border:1px solid var(--hairline-strong,var(--im-outline,rgba(128,128,128,.35)));
-  background:var(--tint,var(--im-track-bg,rgba(128,128,128,.10)));color:inherit}
+  background:var(--tint,var(--im-track-bg,rgba(128,128,128,.10)));
+  color:var(--im-ivory,var(--ink,#1d2024))}
 .dmk-aud-test:hover{border-color:var(--crimson,var(--im-crimson,#bd1f46))}
 `;
 
@@ -698,6 +703,18 @@ function 创建音频引擎(win) {
         ].forEach(function (st) {
           播硬质敲击({ delay: st.d, gain: st.k, clickFreq: st.cf, clickDur: 0.010, bodyFreq: st.bf, bodyDur: 0.022, woodGain: st.wg, woodFreq: 340 });
         });
+        return true;
+
+      case 'card_open':
+        // 点开图鉴 CG / 场景全图灯箱：轻柔展开插画纸页沙沙声（不抢戏）
+        播噪声脉冲({ noise: 'pink', delay: 0.00, dur: 0.21, attack: 0.055, filterType: 'bandpass', filterFreq: 1380, filterQ: 1.5, gain: 0.085 });
+        播噪声脉冲({ noise: 'white', delay: 0.06, dur: 0.14, attack: 0.04, filterType: 'bandpass', filterFreq: 2250, filterQ: 1.9, gain: 0.032 });
+        return true;
+
+      case 'recipe_pick':
+        // 料理页点「原作菜推荐 → 选用」：轻快纸签落定 + 柔和木点
+        播噪声脉冲({ noise: 'pink', delay: 0.00, dur: 0.075, attack: 0.014, filterType: 'bandpass', filterFreq: 1650, filterQ: 2.0, gain: 0.075 });
+        播音调({ type: 'triangle', delay: 0.012, dur: 0.105, attack: 0.008, freq: 523.25, freqEnd: 587.33, filterFreq: 1350, gain: 0.065 });
         return true;
 
       case 'cue_recipe_canon':
@@ -1465,7 +1482,7 @@ export function 构建音频控制块({ doc, 元素, win, 提示 }) {
   // 1. 总开关
   const rMain = 元素('div', 'dmk-aud-row');
   const lMain = 元素('div', 'dmk-aud-lbl');
-  lMain.appendChild(元素('b', null, '迷宫音频（零外链本地合成）'));
+  lMain.appendChild(元素('b', null, '迷宫音频'));
   const subHint = 元素('small', null, '默认关闭，仅含关键动作音效与可选环境底噪');
   lMain.appendChild(subHint);
   const swMain = 元素('button', 'dmk-aud-sw');
@@ -1482,7 +1499,7 @@ export function 构建音频控制块({ doc, 元素, win, 提示 }) {
   const rSfx = 元素('div', 'dmk-aud-row');
   const lSfx = 元素('div', 'dmk-aud-lbl');
   lSfx.appendChild(元素('b', null, '冒险交互音效'));
-  lSfx.appendChild(元素('small', null, '掷骰 / 灶台 / 扎营 / 地图出发（导航翻页保持静音）'));
+  lSfx.appendChild(元素('small', null, '掷骰 / 灶台 / 扎营 / 地图 / 图鉴与选菜'));
   const swSfx = 元素('button', 'dmk-aud-sw');
   swSfx.type = 'button';
   swSfx.setAttribute('aria-label', '冒险交互音效开关');
@@ -1507,7 +1524,7 @@ export function 构建音频控制块({ doc, 元素, win, 提示 }) {
   const rCue = 元素('div', 'dmk-aud-row');
   const lCue = 元素('div', 'dmk-aud-lbl');
   lCue.appendChild(元素('b', null, '回合结算轻提示'));
-  lCue.appendChild(元素('small', null, '解锁新菜谱 / 新楼大成功大失败 / 低饱食（流式绝不乱响）'));
+  lCue.appendChild(元素('small', null, '解锁新菜谱 / 新楼大成功大失败 / 低饱食'));
   const swCue = 元素('button', 'dmk-aud-sw');
   swCue.type = 'button';
   swCue.setAttribute('aria-label', '回合结算轻提示开关');

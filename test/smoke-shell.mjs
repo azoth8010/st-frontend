@@ -1516,12 +1516,21 @@ ok('销毁沉浸模式后解绑全部消息事件',
   const p2 = audioMod.播放音效('dice_crit');
   ok('交互 SFX 正常合成且 65ms 内同音防抖生效',
     p1 === true && p2 === false && oscCreated > oscBeforeSfx);
-  ok('灶台原作菜/原创菜、扎营、地图前往与暗骰池重摇音效均正常触发',
+  ok('灶台原作菜/原创菜、扎营、地图前往、暗骰池重摇、图鉴灯箱与推荐选菜音效均正常触发',
     audioMod.播放音效('cook_canon') === true
     && audioMod.播放音效('cook_orig') === true
     && audioMod.播放音效('camp') === true
     && audioMod.播放音效('travel') === true
-    && audioMod.播放音效('dice_pool') === true);
+    && audioMod.播放音效('dice_pool') === true
+    && audioMod.播放音效('card_open') === true
+    && audioMod.播放音效('recipe_pick') === true);
+
+  // 3b. 日间模式小字对比度回归：audio.js 与 quick-actions.js 均显式指定 small 颜色防深色宿主染白
+  const audioSrc = fs.readFileSync(path.join(TMP, 'apps', '_shared', 'audio.mjs'), 'utf8');
+  const qaSrc = fs.readFileSync(path.join(TMP, 'apps', '_shared', 'quick-actions.mjs'), 'utf8');
+  ok('音频块与暗骰池预览小字显式指定主题颜色，不被深色宿主全局 small 染白',
+    audioSrc.includes('.dmk-aud-lbl small{') && audioSrc.includes('color:var(--im-muted,var(--ink-3,#5c6166))')
+    && qaSrc.includes('.dmk-pool-hd small{') && qaSrc.includes('color:var(--im-muted,var(--ink-3,#5c6166))'));
 
   // 4. 回合结算增量比对：首次只记基线不乱响，增量才响
   eng.重置结算基线();
@@ -1591,7 +1600,41 @@ ok('销毁沉浸模式后解绑全部消息事件',
   const oscBeforeTest = oscCreated;
   if (testCritBtn) testCritBtn.click();
   ok('音频控制面板「试听大成功」按钮正常合成发声', !!testCritBtn && oscCreated > oscBeforeTest);
+
+  // 沉浸设置页 4 页签分组切换
+  const imSetBtn = imAudRoot ? 遍历(imAudRoot, (n) => String(n.className).includes('is-set'), [])[0] : null;
+  if (imSetBtn) imSetBtn.click();
+  const imSetTabs = imAudRoot ? 遍历(imAudRoot, (n) => String(n.className).includes('im-set-tab') && typeof n.getAttribute === 'function' && n.getAttribute('role') === 'tab', []) : [];
+  const imSetPanes = imAudRoot ? 遍历(imAudRoot, (n) => String(n.className).includes('im-set-pane'), []) : [];
+  const imAudioTab = imSetTabs.find((b) => b.getAttribute('data-set-tab') === 'audio');
+  if (imAudioTab) imAudioTab.click();
+  const imAudioPane = imSetPanes.find((p) => p.getAttribute('data-set-pane') === 'audio');
+  const imGenPane = imSetPanes.find((p) => p.getAttribute('data-set-pane') === 'general');
+  ok('沉浸设置页已分为 4 个页签且点击「音频」可切换显示对应分组',
+    imSetTabs.length === 4 && imSetPanes.length === 4
+    && !!imAudioPane && imAudioPane.classList.contains('is-active')
+    && !!imGenPane && !imGenPane.classList.contains('is-active'),
+    { tabs: imSetTabs.length, panes: imSetPanes.length });
   imAud.销毁();
+
+  // 原生设置页 4 页签分组切换
+  const shSet = mod.挂载();
+  shSet.开();
+  const shRoot = doc.getElementById('dmk-root');
+  const shGear = shRoot ? 遍历(shRoot, (n) => String(n.className).includes('dmk-gear'), [])[0] : null;
+  if (shGear) shGear.click();
+  const shSetTabs = shRoot ? 遍历(shRoot, (n) => String(n.className).includes('dmk-set-tab') && typeof n.getAttribute === 'function' && n.getAttribute('role') === 'tab', []) : [];
+  const shSetPanes = shRoot ? 遍历(shRoot, (n) => String(n.className).includes('dmk-set-pane'), []) : [];
+  const shCacheTab = shSetTabs.find((b) => b.getAttribute('data-set-tab') === 'cache');
+  if (shCacheTab) shCacheTab.click();
+  const shCachePane = shSetPanes.find((p) => p.getAttribute('data-set-pane') === 'cache');
+  const shGenPane = shSetPanes.find((p) => p.getAttribute('data-set-pane') === 'general');
+  ok('原生设置页已分为 4 个页签且点击「缓存与更新」可切换显示对应分组',
+    shSetTabs.length === 4 && shSetPanes.length === 4
+    && !!shCachePane && shCachePane.classList.contains('is-active')
+    && !!shGenPane && !shGenPane.classList.contains('is-active'),
+    { tabs: shSetTabs.length, panes: shSetPanes.length });
+  shSet.销毁();
 
   // 7. 彻底销毁释放上下文与节点
   audioMod.销毁音频(win);

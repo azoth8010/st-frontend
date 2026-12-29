@@ -697,9 +697,100 @@ export function 挂载沉浸() {
     xBtn.addEventListener('click', 关设置);
     hd.appendChild(xBtn);
 
+    const setTabs = 元素('div', 'im-set-tabs');
+    setTabs.setAttribute('role', 'tablist');
+    setTabs.setAttribute('aria-label', '设置分组');
+    const tabDefs = [
+      { id: 'general', label: '常规' },
+      { id: 'dice', label: '骰池' },
+      { id: 'audio', label: '音频' },
+      { id: 'cache', label: '缓存与更新' },
+    ];
+    const paneMap = Object.create(null);
+    const tabBtnMap = Object.create(null);
     const bd = 元素('div', 'im-set-bd');
 
+    function 切设置页(id) {
+      tabDefs.forEach(function (t) {
+        const on = t.id === id;
+        if (tabBtnMap[t.id]) tabBtnMap[t.id].setAttribute('aria-selected', String(on));
+        if (paneMap[t.id]) paneMap[t.id].classList.toggle('is-active', on);
+      });
+    }
+
+    tabDefs.forEach(function (t) {
+      const b = 元素('button', 'im-set-tab', t.label);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('data-set-tab', t.id);
+      b.setAttribute('aria-selected', String(t.id === 'general'));
+      b.addEventListener('click', function () { 切设置页(t.id); });
+      tabBtnMap[t.id] = b;
+      setTabs.appendChild(b);
+
+      const pane = 元素('div', 'im-set-pane' + (t.id === 'general' ? ' is-active' : ''));
+      pane.setAttribute('role', 'tabpanel');
+      pane.setAttribute('data-set-pane', t.id);
+      paneMap[t.id] = pane;
+      bd.appendChild(pane);
+    });
+
+    // 1. 常规：界面模式、日夜主题、显示楼层数、玩家头像
+    const modeRow = 元素('div', 'im-set-row');
+    modeRow.appendChild(元素('span', 'k', '界面模式'));
+    const toNative = 元素('button', 'im-set-btn', '切回原生模式');
+    toNative.type = 'button';
+    toNative.addEventListener('click', function () { 关设置(); 切到原生模式(); });
+    modeRow.appendChild(toNative);
+    paneMap.general.appendChild(modeRow);
+
+    const themeRow = 元素('div', 'im-set-row');
+    themeRow.appendChild(元素('span', 'k', '日夜主题'));
+    const themeToggle = 元素('button', 'im-set-btn', 状态.主题 === 'light' ? '切到夜间' : '切到日间');
+    themeToggle.type = 'button';
+    themeToggle.addEventListener('click', function () {
+      应用主题(状态.主题 === 'light' ? 'dark' : 'light', true);
+      themeToggle.textContent = 状态.主题 === 'light' ? '切到夜间' : '切到日间';
+    });
+    themeRow.appendChild(themeToggle);
+    paneMap.general.appendChild(themeRow);
+
+    const pageSizeRow = 元素('div', 'im-set-row');
+    pageSizeRow.appendChild(元素('span', 'k', '显示楼层数'));
+    const segs = 元素('div', 'im-set-segs');
+    const segBtns = [];
+    function 刷楼数高亮() {
+      segBtns.forEach(function (item) {
+        item.btn.setAttribute('aria-pressed', String(状态.每页楼数 === item.val));
+      });
+    }
+    楼数档位.forEach(function (val) {
+      const b = 元素('button', 'im-set-seg', String(val));
+      b.type = 'button';
+      b.setAttribute('aria-label', '默认显示 ' + val + ' 层消息');
+      b.addEventListener('click', function () {
+        if (状态.每页楼数 === val && 状态.显示楼数 === val) return;
+        状态.每页楼数 = 存每页楼数(win, val);
+        状态.显示楼数 = 状态.每页楼数;
+        刷楼数高亮();
+        待全刷 = true;
+        clearTimeout(刷流计时);
+        if (状态.显示 && !已隐藏 && 状态.页 === '剧情') {
+          待全刷 = false;
+          渲染故事流(交互.读(), true);
+        }
+        交互.轻提示('已切换为默认显示 ' + val + ' 层');
+      });
+      segBtns.push({ val, btn: b });
+      segs.appendChild(b);
+    });
+    刷楼数高亮();
+    pageSizeRow.appendChild(segs);
+    paneMap.general.appendChild(pageSizeRow);
+
     const avaBox = 元素('div', 'im-set-ava-box');
+    avaBox.style.borderBottom = '0';
+    avaBox.style.paddingBottom = '0';
     const avaTop = 元素('div', 'im-set-ava-top');
     const prev = 元素('div', 'im-set-ava-prev');
     function 刷预览(url) {
@@ -762,8 +853,9 @@ export function 挂载沉浸() {
     acts.appendChild(clearBtn);
     acts.appendChild(saveBtn);
     avaBox.appendChild(acts);
-    bd.appendChild(avaBox);
+    paneMap.general.appendChild(avaBox);
 
+    // 2. 骰池：暗骰池开关 + 16 格预览
     const diceRow = 元素('div', 'im-set-row');
     diceRow.appendChild(元素('span', 'k', '暗骰池'));
     const sw = 元素('button', 'im-switch');
@@ -776,69 +868,21 @@ export function 挂载沉浸() {
       if (设置骰池块) 设置骰池块.刷新();
     });
     diceRow.appendChild(sw);
-    bd.appendChild(diceRow);
+    paneMap.dice.appendChild(diceRow);
 
     设置骰池块 = 构建暗骰池预览块({ doc, 元素, 清空: 清空节点, 读池, 掷一轮, 订阅骰池, 骰子已开 });
-    bd.appendChild(设置骰池块.node);
+    设置骰池块.node.style.borderBottom = '0';
+    paneMap.dice.appendChild(设置骰池块.node);
 
+    // 3. 音频：迷宫音频全套控制
     设置音频块 = 构建音频控制块({ doc, 元素, win, 提示: 交互.轻提示 });
-    bd.appendChild(设置音频块.node);
+    paneMap.audio.appendChild(设置音频块.node);
 
-    bd.appendChild(构建离线与更新块({ doc, 元素, 提示: 交互.轻提示, win }));
-
-    const pageSizeRow = 元素('div', 'im-set-row');
-    pageSizeRow.appendChild(元素('span', 'k', '显示楼层数'));
-    const segs = 元素('div', 'im-set-segs');
-    const segBtns = [];
-    function 刷楼数高亮() {
-      segBtns.forEach(function (item) {
-        item.btn.setAttribute('aria-pressed', String(状态.每页楼数 === item.val));
-      });
-    }
-    楼数档位.forEach(function (val) {
-      const b = 元素('button', 'im-set-seg', String(val));
-      b.type = 'button';
-      b.setAttribute('aria-label', '默认显示 ' + val + ' 层消息');
-      b.addEventListener('click', function () {
-        if (状态.每页楼数 === val && 状态.显示楼数 === val) return;
-        状态.每页楼数 = 存每页楼数(win, val);
-        状态.显示楼数 = 状态.每页楼数;
-        刷楼数高亮();
-        待全刷 = true;
-        clearTimeout(刷流计时);
-        if (状态.显示 && !已隐藏 && 状态.页 === '剧情') {
-          待全刷 = false;
-          渲染故事流(交互.读(), true);
-        }
-        交互.轻提示('已切换为默认显示 ' + val + ' 层');
-      });
-      segBtns.push({ val, btn: b });
-      segs.appendChild(b);
-    });
-    刷楼数高亮();
-    pageSizeRow.appendChild(segs);
-    bd.appendChild(pageSizeRow);
-
-    const themeRow = 元素('div', 'im-set-row');
-    themeRow.appendChild(元素('span', 'k', '日夜主题'));
-    const themeToggle = 元素('button', 'im-set-btn', 状态.主题 === 'light' ? '切到夜间' : '切到日间');
-    themeToggle.type = 'button';
-    themeToggle.addEventListener('click', function () {
-      应用主题(状态.主题 === 'light' ? 'dark' : 'light', true);
-      themeToggle.textContent = 状态.主题 === 'light' ? '切到夜间' : '切到日间';
-    });
-    themeRow.appendChild(themeToggle);
-    bd.appendChild(themeRow);
-
-    const modeRow = 元素('div', 'im-set-row');
-    modeRow.appendChild(元素('span', 'k', '界面模式'));
-    const toNative = 元素('button', 'im-set-btn', '切回原生模式');
-    toNative.type = 'button';
-    toNative.addEventListener('click', function () { 关设置(); 切到原生模式(); });
-    modeRow.appendChild(toNative);
-    bd.appendChild(modeRow);
+    // 4. 缓存与更新：离线资源与更新块
+    paneMap.cache.appendChild(构建离线与更新块({ doc, 元素, 提示: 交互.轻提示, win }));
 
     card.appendChild(hd);
+    card.appendChild(setTabs);
     card.appendChild(bd);
     设置层.appendChild(card);
     root.appendChild(设置层);
