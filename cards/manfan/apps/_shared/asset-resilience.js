@@ -380,7 +380,7 @@ async function 写缓存图(key, url, win) {
   const fn = 提取文件名(key) || 提取文件名(url);
   const isMainHost = 图床 && String(url).startsWith(图床);
   const targets = isMainHost && fn
-    ? [ASSETS_FALLBACK_HOSTS[0] + ASSETS_REPO + '@main/' + ASSETS_FILES_REL + fn, url]
+    ? ASSETS_FALLBACK_HOSTS.map((h) => h + ASSETS_REPO + '@main/' + ASSETS_FILES_REL + fn).concat([url])
     : [url];
   for (const target of targets) {
     try {
@@ -1078,6 +1078,9 @@ export function 构建离线与更新块({ doc, 元素, 提示, win }) {
   rollbackBtn.addEventListener('click', async () => {
     rollbackBtn.disabled = true;
     await 退回卡内锁版(w);
+    最近清单项 = null;
+    Object.keys(缓存补录).forEach((k) => { delete 缓存补录[k]; });
+    绘版本(null);
     upgradeBtn.style.display = 'none';
     rollbackBtn.disabled = false;
     if (typeof 提示 === 'function') 提示('已清除脚本缓存并锁定版本（图片缓存保留），刷新页面即退回卡内版本');

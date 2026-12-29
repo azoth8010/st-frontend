@@ -1144,7 +1144,10 @@ ok('销毁沉浸模式后解绑全部消息事件',
     arSrc.includes('MAX_IMG_BYTES') &&
     arSrc.includes('cdn.jsdelivr.net') &&
     arSrc.includes('fastly.jsdelivr.net') &&
-    arSrc.includes('isMainHost && fn'));
+    arSrc.includes('isMainHost && fn') &&
+    arSrc.includes('ASSETS_FALLBACK_HOSTS.map(') &&
+    arSrc.includes('最近清单项 = null;\n    Object.keys(缓存补录)') &&
+    arSrc.includes('绘版本(null);'));
 
   im3.销毁();
 
