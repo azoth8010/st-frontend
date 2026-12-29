@@ -14,6 +14,7 @@ import { 格式化时刻, 格式化位置, 深度名 } from '../../adapter.js';
 import * as 交互 from './interaction.js';
 import { 地图配置, 地图仓库兜底, 头像地址, 菜缩略图地址, 菜原图地址 } from '../../map-config.js';
 import { 挂载弹性图 } from './asset-resilience.js';
+import { 播放音效 } from './audio.js';
 
 export const 主页表 = ['玩家', '背包', '世界', '关系', '料理'];
 
@@ -806,6 +807,7 @@ export function 创建页面渲染器(ctx) {
       去.setAttribute('aria-label', '把前往' + info.名 + '填进输入框');
       交互.可点按(去, function () {
         if (!交互.防重复('前往:' + info.名, 800)) return;
+        播放音效('travel');
         交互.写入输入框(交互.前往输入(info.名), { 提示: '已把「前往' + info.名 + '」填进输入框，检查后按发送' });
       });
       详情.appendChild(去);
@@ -1030,6 +1032,7 @@ export function 创建页面渲染器(ctx) {
       交互.可点按(发送, function () {
         const 文本 = 刷新预览();
         if (!文本 || !交互.防重复('做菜:' + 文本, 800)) return;
+        播放音效(文本.indexOf('｜原作｜') >= 0 ? 'cook_canon' : 'cook_orig');
         交互.写入输入框(文本, { 提示: '已填进输入框。发出后由 AI 结算扣料、饱食与图鉴。' });
       });
 

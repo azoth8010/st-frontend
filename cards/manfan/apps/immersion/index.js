@@ -14,6 +14,7 @@ import { 骰子已开, 设骰子开关, 读池, 掷一轮, 订阅骰池 } from '
 import { 触发扎营, 打开D100快掷, 销毁快掷弹窗, 构建暗骰池预览块, 挂载宿主快捷入口 } from '../_shared/quick-actions.js';
 import { 主页表, 页面样式, 创建页面渲染器, 创建灯箱控制器 } from '../_shared/pages.js';
 import { 挂载弹性图, 构建离线与更新块 } from '../_shared/asset-resilience.js';
+import { 获取音频引擎, 构建音频控制块, 读音频配置, 设为音频活跃, 更新音频场景, 销毁音频 } from '../_shared/audio.js';
 import { 沉浸令牌CSS } from './tokens.js';
 import { 根ID, 场景背景映射, 罪色表, 布局样式 } from './styles.js';
 import {
@@ -170,11 +171,11 @@ export function 挂载沉浸() {
   });
   const musicBtn = 元素('button', 'im-nav-btn is-music');
   musicBtn.type = 'button';
-  musicBtn.setAttribute('aria-label', '音乐（尚未接入）');
+  musicBtn.setAttribute('aria-label', '迷宫音频设置');
   musicBtn.appendChild(静态图标(doc, '音乐'));
   musicBtn.appendChild(元素('span', null, '音乐'));
   musicBtn.addEventListener('click', function () {
-    交互.轻提示('音频尚未接入，左栏入口已预留。');
+    打开音频面板();
   });
   navBox.appendChild(musicBtn);
   spine.appendChild(navBox);
@@ -420,10 +421,11 @@ export function 挂载沉浸() {
   const moreMusBtn = 元素('button');
   moreMusBtn.type = 'button';
   moreMusBtn.appendChild(静态图标(doc, '音乐'));
-  moreMusBtn.appendChild(元素('span', null, '音乐（尚未接入）'));
+  const moreMusLbl = 元素('span', null, '音乐与音效');
+  moreMusBtn.appendChild(moreMusLbl);
   moreMusBtn.addEventListener('click', function () {
     设更多菜单(false);
-    交互.轻提示('音频尚未接入，入口已预留。');
+    打开音频面板();
   });
 
   const moreVarBtn = 元素('button');
@@ -617,9 +619,60 @@ export function 挂载沉浸() {
     } catch (e) { 交互.轻提示('打开变量管理器失败。'); }
   }
 
+  let 音频层 = null;
+  let 音频浮层块 = null;
+  function 关音频面板() {
+    if (音频浮层块) { 音频浮层块.销毁(); 音频浮层块 = null; }
+    if (音频层 && 音频层.parentNode) 音频层.parentNode.removeChild(音频层);
+    音频层 = null;
+  }
+
+  function 刷新音乐钮状态() {
+    const 开 = !!读音频配置(win).enabled;
+    musicBtn.classList.toggle('is-on', 开);
+    musicBtn.setAttribute('aria-pressed', String(开));
+    musicBtn.setAttribute('aria-label', 开 ? '迷宫音频（已开启）' : '迷宫音频（已关闭）');
+    moreMusLbl.textContent = 开 ? '音乐与音效（开）' : '音乐与音效';
+  }
+
+  function 打开音频面板() {
+    设手机抽屉(false);
+    if (音频层) { 关音频面板(); return; }
+    关设置();
+    音频层 = 元素('div', 'im-set-scrim');
+    音频层.setAttribute('role', 'dialog');
+    音频层.setAttribute('aria-modal', 'true');
+    音频层.setAttribute('aria-label', '迷宫音频');
+    音频层.addEventListener('click', function (e) { if (e.target === 音频层) 关音频面板(); });
+
+    const card = 元素('div', 'im-set-card');
+    const hd = 元素('div', 'im-set-hd');
+    hd.appendChild(元素('b', null, '迷宫音频'));
+    const xBtn = 元素('button', 'im-set-x');
+    xBtn.type = 'button';
+    xBtn.setAttribute('aria-label', '关闭音频面板');
+    xBtn.appendChild(静态图标(doc, '关'));
+    xBtn.addEventListener('click', 关音频面板);
+    hd.appendChild(xBtn);
+
+    const bd = 元素('div', 'im-set-bd');
+    音频浮层块 = 构建音频控制块({ doc, 元素, win, 提示: 交互.轻提示 });
+    bd.appendChild(音频浮层块.node);
+
+    card.appendChild(hd);
+    card.appendChild(bd);
+    音频层.appendChild(card);
+    root.appendChild(音频层);
+  }
+
+  获取音频引擎(win);
+  刷新音乐钮状态();
+
   let 设置骰池块 = null;
+  let 设置音频块 = null;
   function 关设置() {
     if (设置骰池块) { 设置骰池块.销毁(); 设置骰池块 = null; }
+    if (设置音频块) { 设置音频块.销毁(); 设置音频块 = null; }
     if (设置层 && 设置层.parentNode) 设置层.parentNode.removeChild(设置层);
     设置层 = null;
   }
@@ -627,6 +680,7 @@ export function 挂载沉浸() {
   function 打开设置() {
     设手机抽屉(false);
     if (设置层) { 关设置(); return; }
+    关音频面板();
     设置层 = 元素('div', 'im-set-scrim');
     设置层.setAttribute('role', 'dialog');
     设置层.setAttribute('aria-modal', 'true');
@@ -726,6 +780,9 @@ export function 挂载沉浸() {
 
     设置骰池块 = 构建暗骰池预览块({ doc, 元素, 清空: 清空节点, 读池, 掷一轮, 订阅骰池, 骰子已开 });
     bd.appendChild(设置骰池块.node);
+
+    设置音频块 = 构建音频控制块({ doc, 元素, win, 提示: 交互.轻提示 });
+    bd.appendChild(设置音频块.node);
 
     bd.appendChild(构建离线与更新块({ doc, 元素, 提示: 交互.轻提示, win }));
 
@@ -1755,6 +1812,7 @@ export function 挂载沉浸() {
   function 刷新全部(强制故事) {
     if (已销毁 || 已隐藏 || !状态.显示) return;
     const s = 交互.读();
+    更新音频场景(s, win);
     刷导航高亮();
     渲染顶栏(s);
     渲染右栏(s);
@@ -1860,6 +1918,7 @@ export function 挂载沉浸() {
     root.setAttribute('data-hidden', '1');
     设手机抽屉(false);
     灯箱.关灯箱();
+    关音频面板();
     关设置();
     解绑聊天观察();
     if (doc.body.getAttribute('data-dmk-mode') === 'immersion') doc.body.removeAttribute('data-dmk-mode');
@@ -1869,6 +1928,7 @@ export function 挂载沉浸() {
   const 键盘处理 = function (e) {
     if (!状态.显示 || 已隐藏 || 已销毁 || e.key !== 'Escape') return;
     if (灯箱.已开()) { e.stopPropagation(); 灯箱.关灯箱(); return; }
+    if (音频层) { e.stopPropagation(); 关音频面板(); return; }
     if (设置层) { e.stopPropagation(); 关设置(); return; }
     if (root.getAttribute('data-more') === '1') { e.stopPropagation(); 设更多菜单(false); }
   };
@@ -1880,12 +1940,14 @@ export function 挂载沉浸() {
   function 设可见(可见) {
     if (已销毁) return;
     已隐藏 = !可见;
+    设为音频活跃(可见, win);
     if (!可见) {
       if (状态.页 === '剧情') 记录剧情滚动();
       取消滚底帧();
       root.setAttribute('data-hidden', '1');
       解绑聊天观察();
       灯箱.关灯箱();
+      关音频面板();
       关设置();
       销毁快掷弹窗(doc);
       if (doc.body.getAttribute('data-dmk-mode') === 'immersion') doc.body.removeAttribute('data-dmk-mode');
@@ -1958,6 +2020,11 @@ export function 挂载沉浸() {
   };
   try { win.addEventListener('mz-theme-change', 同步主题); } catch (e) {}
 
+  const 同步音频状态 = function () {
+    if (!已销毁) 刷新音乐钮状态();
+  };
+  try { win.addEventListener('mz-audio-change', 同步音频状态); } catch (e) {}
+
   const 自身窗 = typeof window !== 'undefined' ? window : win;
   const 卸载处理 = function () { if (!已销毁) api.销毁(); };
   try { 自身窗.addEventListener('pagehide', 卸载处理, { once: true }); } catch (e) {}
@@ -1987,13 +2054,16 @@ export function 挂载沉浸() {
       消息已绑键.clear();
       try { win.removeEventListener('dmk-setup-ready', 同步向导就绪); } catch (e) {}
       try { win.removeEventListener('mz-theme-change', 同步主题); } catch (e) {}
+      try { win.removeEventListener('mz-audio-change', 同步音频状态); } catch (e) {}
       try { doc.removeEventListener('keydown', 键盘处理); } catch (e) {}
       try { 自身窗.removeEventListener('pagehide', 卸载处理); } catch (e) {}
       try { 自身窗.removeEventListener('unload', 卸载处理); } catch (e) {}
       清理内嵌向导();
       灯箱.关灯箱();
+      关音频面板();
       关设置();
       销毁快掷弹窗(doc);
+      if (!win.__DMK_SHELL__) 销毁音频(win);
       if (doc.body.getAttribute('data-dmk-mode') === 'immersion') doc.body.removeAttribute('data-dmk-mode');
       恢复宿主滚动();
       头像缓存.clear();

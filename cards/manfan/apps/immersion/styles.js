@@ -177,6 +177,8 @@ export const 布局样式 = `
 .im-nav-btn.is-music::before,.im-nav-btn.is-music::after{display:none}
 .im-nav-btn.is-music svg{width:16px;height:16px;display:block}
 .im-nav-btn.is-music:hover{color:var(--im-cyan);background:transparent;clip-path:none;transform:translateX(5px) rotate(0deg)}
+.im-nav-btn.is-music.is-on{color:var(--im-gold)}
+.im-nav-btn.is-music.is-on:hover{color:var(--im-gold)}
 
 .im-spine-foot{
   width:100%;display:flex;flex-direction:column;align-items:center;gap:5px;

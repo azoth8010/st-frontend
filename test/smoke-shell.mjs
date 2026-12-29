@@ -25,6 +25,7 @@ function 复制(源相对, 目标相对) {
 复制(path.join('apps', '_shared', 'interaction.js'), path.join('apps', '_shared', 'interaction.mjs'));
 复制(path.join('apps', '_shared', 'quick-actions.js'), path.join('apps', '_shared', 'quick-actions.mjs'));
 复制(path.join('apps', '_shared', 'asset-resilience.js'), path.join('apps', '_shared', 'asset-resilience.mjs'));
+复制(path.join('apps', '_shared', 'audio.js'), path.join('apps', '_shared', 'audio.mjs'));
 复制(path.join('apps', '_shared', 'pages.js'), path.join('apps', '_shared', 'pages.mjs'));
 复制(path.join('apps', 'immersion', 'tokens.js'), path.join('apps', 'immersion', 'tokens.mjs'));
 复制(path.join('apps', 'immersion', 'styles.js'), path.join('apps', 'immersion', 'styles.mjs'));
@@ -1395,6 +1396,210 @@ ok('销毁沉浸模式后解绑全部消息事件',
   delete win.__DMK_SETUP_LOADER__;
   chatBox.querySelectorAll = 原qsa;
   globalThis.getVariables = 原getVars;
+}
+
+/* ==================== M1-a 零外链 WebAudio 音频层测试 ==================== */
+{
+  const audioMod = await import(pathToFileURL(path.join(TMP, 'apps', '_shared', 'audio.mjs')).href);
+
+  let acCreated = 0;
+  let acClosed = 0;
+  let acSuspended = 0;
+  let acResumed = 0;
+  let oscCreated = 0;
+  let bufSrcCreated = 0;
+  let disconnectedCount = 0;
+
+  class MockAudioContext {
+    constructor() {
+      acCreated += 1;
+      this.state = 'running';
+      this.sampleRate = 44100;
+      this.currentTime = 1.0;
+      this.destination = { _dest: true };
+    }
+    _param(v) {
+      return {
+        value: v,
+        setValueAtTime(val) { this.value = val; },
+        linearRampToValueAtTime(val) { this.value = val; },
+        exponentialRampToValueAtTime(val) { this.value = val; },
+        cancelScheduledValues() {},
+      };
+    }
+    createGain() {
+      return { gain: this._param(1), connect() {}, disconnect() { disconnectedCount += 1; } };
+    }
+    createOscillator() {
+      oscCreated += 1;
+      return {
+        type: 'sine',
+        frequency: this._param(440),
+        connect() {},
+        disconnect() { disconnectedCount += 1; },
+        start() {},
+        stop() { if (typeof this.onended === 'function') this.onended(); },
+      };
+    }
+    createBiquadFilter() {
+      return {
+        type: 'lowpass',
+        frequency: this._param(350),
+        Q: this._param(1),
+        connect() {},
+        disconnect() { disconnectedCount += 1; },
+      };
+    }
+    createBuffer(ch, len) {
+      const arr = new Float32Array(len);
+      return { duration: len / 44100, getChannelData() { return arr; } };
+    }
+    createBufferSource() {
+      bufSrcCreated += 1;
+      return {
+        buffer: null,
+        loop: false,
+        connect() {},
+        disconnect() { disconnectedCount += 1; },
+        start() {},
+        stop() { if (typeof this.onended === 'function') this.onended(); },
+      };
+    }
+    suspend() { acSuspended += 1; this.state = 'suspended'; return Promise.resolve(); }
+    resume() { acResumed += 1; this.state = 'running'; return Promise.resolve(); }
+    close() { acClosed += 1; this.state = 'closed'; return Promise.resolve(); }
+  }
+
+  const prevAC = win.AudioContext;
+  win.AudioContext = MockAudioContext;
+  audioMod.销毁音频(win);
+  try { win.localStorage.removeItem('dmk:audio'); } catch (e) {}
+
+  // 1. 默认全关闭，零 AudioContext 创建
+  const eng = audioMod.获取音频引擎(win);
+  ok('音频默认关闭且未主动创建 AudioContext',
+    eng.读配置().enabled === false && acCreated === 0 && eng.取状态摘要().hasContext === false);
+  ok('关闭状态下播放音效返回 false 且不唤醒上下文',
+    audioMod.播放音效('dice_roll') === false && acCreated === 0);
+
+  // 2. 精准营地判定与对齐世界书的 8 种迷宫地貌细分映射
+  ok('营地非空但人已离开营地时，不误判为营火而归回第1层静谧空廊',
+    audioMod.判定身处营地({ 深度: 1, 营地: '第一层·旧墓室', 位置: { 小地点: '新手广场入口' } }) === false
+    && audioMod.推理自动底噪({ 深度: 1, 营地: '第一层·旧墓室', 位置: { 小地点: '新手广场入口' } }).key === 'hush');
+  ok('营地与当前位置跨层时不误判为营火（第2层切林风叶响）',
+    audioMod.判定身处营地({ 深度: 2, 营地: '第一层·旧墓室', 位置: { 小地点: '旧墓室' } }) === false
+    && audioMod.推理自动底噪({ 深度: 2, 营地: '第一层·旧墓室', 位置: { 小地点: '旧墓室' } }).key === 'breeze');
+  ok('同层且当前小地点命中营地名时，精准切入营火微响',
+    audioMod.判定身处营地({ 深度: 1, 营地: '第一层·旧墓室', 位置: { 小地点: '旧墓室' } }) === true
+    && audioMod.推理自动底噪({ 深度: 1, 营地: '第一层·旧墓室', 位置: { 小地点: '旧墓室' } }).key === 'campfire');
+  ok('全层对齐 B-场景 设定（1/3/5/黄金之乡静谧、2林风、4湖水、6冰道寒风、7古代机械、8静园鸟鸣、地面晴雨）',
+    audioMod.推理自动底噪({ 深度: 1 }).key === 'hush'
+    && audioMod.推理自动底噪({ 深度: 2 }).key === 'breeze'
+    && audioMod.推理自动底噪({ 深度: 3 }).key === 'hush'
+    && audioMod.推理自动底噪({ 深度: 4 }).key === 'water'
+    && audioMod.推理自动底噪({ 深度: 5 }).key === 'hush'
+    && audioMod.推理自动底噪({ 深度: 6 }).key === 'blizzard'
+    && audioMod.推理自动底噪({ 深度: '黄金之乡' }).key === 'hush'
+    && audioMod.推理自动底噪({ 深度: 7 }).key === 'clockwork'
+    && audioMod.推理自动底噪({ 深度: 8 }).key === 'garden'
+    && audioMod.推理自动底噪({ 深度: '无', 天气: '小雨' }).key === 'rain'
+    && audioMod.推理自动底噪({ 深度: '无', 天气: '晴' }).key === 'breeze'
+    && audioMod.推理自动底噪({ 深度: '无', 天气: '晴' }).gainScale < 0.8);
+
+  // 3. 开启音频、交互 SFX 与 65ms 节流
+  eng.更新配置({ enabled: true, sfx: true, cue: true, ambientMode: 'auto' });
+  eng.更新场景({ 世界: { 深度: 4, 营地: '第一层·旧墓室', 位置: { 小地点: '湖心塔顶' } } });
+  ok('开启后自动底噪按当前层启动湖水暗流',
+    acCreated === 1 && eng.取状态摘要().activeAmbient === 'water');
+  const oscBeforeSfx = oscCreated;
+  const p1 = audioMod.播放音效('dice_crit');
+  const p2 = audioMod.播放音效('dice_crit');
+  ok('交互 SFX 正常合成且 65ms 内同音防抖生效',
+    p1 === true && p2 === false && oscCreated > oscBeforeSfx);
+  ok('灶台原作菜/原创菜、扎营、地图前往与暗骰池重摇音效均正常触发',
+    audioMod.播放音效('cook_canon') === true
+    && audioMod.播放音效('cook_orig') === true
+    && audioMod.播放音效('camp') === true
+    && audioMod.播放音效('travel') === true
+    && audioMod.播放音效('dice_pool') === true);
+
+  // 4. 回合结算增量比对：首次只记基线不乱响，增量才响
+  eng.重置结算基线();
+  const baseStat = {
+    就绪: true,
+    世界: { 深度: 1, 营地: '', 位置: { 小地点: '新手广场' } },
+    饱食度: 50,
+    玩家: { 状态: { 异常: {} } },
+    料理: { 图鉴: { 原作: { 烤走路菇: { best: 2, times: 1 } }, 原创: {} } },
+  };
+  eng.重置结算基线();
+  // 清掉初始基线后模拟首次读到状态
+  const snap0 = eng.处理回合结算(baseStat, false);
+  const snap1 = eng.处理回合结算({
+    ...baseStat,
+    料理: { 图鉴: { 原作: { 烤走路菇: { best: 2, times: 1 }, 大蝎子与走路菇水炊: { best: 3, times: 1 } }, 原创: {} } },
+  }, false);
+  const snap2 = eng.处理回合结算({
+    ...baseStat,
+    饱食度: 30,
+    料理: { 图鉴: { 原作: { 烤走路菇: { best: 2, times: 1 }, 大蝎子与走路菇水炊: { best: 3, times: 1 } }, 原创: {} } },
+  }, false);
+  const snap3 = eng.处理回合结算({
+    ...baseStat,
+    饱食度: 28,
+    料理: { 图鉴: { 原作: { 烤走路菇: { best: 2, times: 1 }, 大蝎子与走路菇水炊: { best: 3, times: 1 } }, 原创: {} } },
+  }, false);
+  ok('回合结算增量提示准确（同态不响 / 新原作菜响 / 首次跌破饱食35响 / 持续低饱食不重复响）',
+    snap0 === null && snap1 === 'cue_recipe_canon' && snap2 === 'cue_warn' && snap3 === null,
+    { snap0, snap1, snap2, snap3 });
+
+  // 5. 切后台自动 suspend 与切离本卡静音
+  doc.hidden = true;
+  (doc._h.visibilitychange || []).forEach((fn) => fn());
+  ok('切到后台（visibilitychange）自动暂停底噪并 suspend AudioContext',
+    acSuspended >= 1 && eng.取状态摘要().activeAmbient === 'off');
+  doc.hidden = false;
+  (doc._h.visibilitychange || []).forEach((fn) => fn());
+  ok('切回前台后自动恢复 AudioContext 与当前场景底噪',
+    acResumed >= 1 && eng.取状态摘要().activeAmbient === 'hush');
+
+  eng.设活跃(false);
+  ok('切离本角色卡时自动暂停底噪不串音', eng.取状态摘要().activeAmbient === 'off');
+  eng.设活跃(true);
+  const expectedResumeKey = audioMod.推理自动底噪(stat.世界).key;
+  ok('切回本角色卡时按当前聊天场景恢复底噪',
+    eng.取状态摘要().activeAmbient === expectedResumeKey && expectedResumeKey !== 'off',
+    { got: eng.取状态摘要().activeAmbient, expected: expectedResumeKey });
+
+  // 6. 沉浸模式左栏「音乐」入口与面板切换不吵耳
+  const imMod2 = await import(pathToFileURL(path.join(TMP, 'apps', 'immersion', 'index.mjs')).href);
+  const imAud = imMod2.挂载沉浸();
+  imAud.显示();
+  const imAudRoot = doc.getElementById('dmk-immersion');
+  const oscBeforeNav = oscCreated;
+  const bufBeforeNav = bufSrcCreated;
+  imAud.切换页面('背包');
+  imAud.切换页面('料理');
+  ok('阅读导航切页保持完全安静，不额外产生音效节点',
+    oscCreated === oscBeforeNav && bufSrcCreated === bufBeforeNav);
+  const musBtn = imAudRoot ? 遍历(imAudRoot, (n) => String(n.className).includes('is-music'), [])[0] : null;
+  ok('沉浸模式左栏音乐按钮已接入并同步高亮态', !!musBtn && musBtn.classList.contains('is-on'));
+  if (musBtn) musBtn.click();
+  const audDialog = imAudRoot ? 遍历(imAudRoot, (n) => typeof n.getAttribute === 'function' && n.getAttribute('aria-label') === '迷宫音频', [])[0] : null;
+  ok('点击沉浸左栏音乐按钮弹出迷宫音频控制面板', !!audDialog && 全文(audDialog).includes('跟随场景'));
+  const testCritBtn = audDialog ? 遍历(audDialog, (n) => n.tagName === 'BUTTON' && 全文(n) === '试听大成功', [])[0] : null;
+  const oscBeforeTest = oscCreated;
+  if (testCritBtn) testCritBtn.click();
+  ok('音频控制面板「试听大成功」按钮正常合成发声', !!testCritBtn && oscCreated > oscBeforeTest);
+  imAud.销毁();
+
+  // 7. 彻底销毁释放上下文与节点
+  audioMod.销毁音频(win);
+  ok('销毁音频() 关闭 AudioContext、断开节点并清除宿主单例',
+    acClosed >= 1 && disconnectedCount > 0 && !win.__DMK_AUDIO__ && eng.取状态摘要().destroyed === true);
+
+  win.AudioContext = prevAC;
+  try { win.localStorage.removeItem('dmk:audio'); } catch (e) {}
 }
 
 console.log('[冒险面板外壳] 通过 ' + 通过 + ' 项，失败 ' + 失败.length + ' 项');

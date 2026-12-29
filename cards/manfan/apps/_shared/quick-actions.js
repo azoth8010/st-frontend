@@ -8,6 +8,7 @@
 // ============================================================
 
 import * as 交互 from './interaction.js';
+import { 播放音效 } from './audio.js';
 
 const 弹窗ID = 'dmk-d100-pop';
 const 样式ID = 'dmk-quick-actions-css';
@@ -226,6 +227,7 @@ export function 扎营文案() {
 
 export function 触发扎营(填入回调) {
   const 文案 = 扎营文案();
+  播放音效('camp');
   if (typeof 填入回调 === 'function') {
     填入回调(文案, '已填入扎营行动，可按需补充后发送');
     return 文案;
@@ -452,6 +454,9 @@ export function 打开D100快掷(doc, win, 选项) {
     tag.textContent = r.text;
     tag.style.color = r.color;
     hint.textContent = '结果：' + str + (val === 100 ? '（视作 100）' : '');
+    if (val <= 5) 播放音效('dice_crit');
+    else if (val >= 96) 播放音效('dice_fumble');
+    else 播放音效('dice_hit');
   }
 
   function 开始() {
@@ -465,6 +470,7 @@ export function 打开D100快掷(doc, win, 选项) {
       收尾(target);
       return;
     }
+    播放音效('dice_roll');
     running = true;
     tag.textContent = '掷出中…';
     tag.style.color = 'var(--qa-cyan)';
@@ -580,6 +586,7 @@ export function 构建暗骰池预览块({ doc, 元素, 清空, 读池, 掷一�
 
   reroll.addEventListener('click', function () {
     const out = typeof 掷一轮 === 'function' ? 掷一轮() : null;
+    if (out) 播放音效('dice_pool');
     刷();
     交互.轻提示(out ? '已重摇本轮 D100 暗骰池' : '暗骰池已关闭，未重摇');
   });

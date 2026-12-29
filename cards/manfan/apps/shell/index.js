@@ -19,6 +19,7 @@ import { 骰子已开, 设骰子开关, 挂载骰子, 销毁骰子, 读池, 掷�
 import { 销毁快掷弹窗, 构建暗骰池预览块, 挂载宿主快捷入口, 卸载宿主快捷入口 } from '../_shared/quick-actions.js';
 import { 主页表, 页面样式, 创建页面渲染器, 创建灯箱控制器 } from '../_shared/pages.js';
 import { 构建离线与更新块 } from '../_shared/asset-resilience.js';
+import { 获取音频引擎, 构建音频控制块, 设为音频活跃, 销毁音频, 更新音频场景 } from '../_shared/audio.js';
 
 const 根ID = 'dmk-root';
 const 胶囊ID = 'dmk-capsule';
@@ -393,6 +394,7 @@ export function 挂载() {
 
   应用主题(状态.主题, false);
   挂载宿主快捷入口(win, doc);
+  获取音频引擎(win);
 
   主题钮.addEventListener('click', function () {
     应用主题(状态.主题 === 'dark' ? 'light' : 'dark', true);
@@ -549,6 +551,7 @@ export function 挂载() {
 
   function 渲染() {
     const s = 交互.读();
+    更新音频场景(s, win);
     渲染页签();
     if (s.GM锐评) {
       gmBar.style.display = 'flex';
@@ -572,6 +575,7 @@ export function 挂载() {
   let 设置层 = null;
   let 设置主题Btn = null;
   let 设置骰池块 = null;
+  let 设置音频块 = null;
   function 刷新设置主题字() {
     if (设置主题Btn) 设置主题Btn.textContent = 状态.主题 === 'dark' ? '切回日间（素白）' : '切到夜间（石青）';
   }
@@ -628,6 +632,9 @@ export function 挂载() {
     设置骰池块 = 构建暗骰池预览块({ doc, 元素, 清空, 读池, 掷一轮, 订阅骰池, 骰子已开 });
     bd.appendChild(设置骰池块.node);
 
+    设置音频块 = 构建音频控制块({ doc, 元素, win, 提示: 交互.轻提示 });
+    bd.appendChild(设置音频块.node);
+
     bd.appendChild(构建离线与更新块({ doc, 元素, 提示: 交互.轻提示, win }));
 
     card.appendChild(hd);
@@ -638,6 +645,7 @@ export function 挂载() {
 
   function 关设置() {
     if (设置骰池块) { 设置骰池块.销毁(); 设置骰池块 = null; }
+    if (设置音频块) { 设置音频块.销毁(); 设置音频块 = null; }
     if (设置层 && 设置层.parentNode) 设置层.parentNode.removeChild(设置层);
     设置层 = null;
     设置主题Btn = null;
@@ -655,6 +663,7 @@ export function 挂载() {
     if (已销毁) return;
     已隐藏 = !可见;
     root.style.display = 可见 ? '' : 'none';
+    设为音频活跃(可见, win);
     if (!可见) {
       if (状态.开) 开合(false);
       else 关设置();
@@ -715,6 +724,7 @@ export function 挂载() {
       灯箱.关灯箱();
       关设置();
       销毁骰子();
+      销毁音频(win);
       卸载宿主快捷入口(win, doc);
       try {
         const 提示 = doc.querySelector('.dmk-toast');
