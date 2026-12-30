@@ -1,0 +1,263 @@
+// ============================================================
+// 赛博武侠 · 数据适配与宿主读写层
+// 严格对齐 src/variable-schema.js 字段真源
+// ============================================================
+
+import { 据点收入表 } from './map-config.js';
+
+export const 境界阶梯 = [
+  { min: 0, name: '凡躯境' },
+  { min: 100, name: '初窥境' },
+  { min: 500, name: '贯通境' },
+  { min: 1500, name: '大成境' },
+  { min: 3500, name: '宗师境' },
+  { min: 6000, name: '天极境' },
+];
+
+export function 宿主窗() {
+  try {
+    if (typeof window !== 'undefined' && window.parent && window.parent !== window && window.parent.document) {
+      return window.parent;
+    }
+  } catch (_) {}
+  return typeof window !== 'undefined' ? window : globalThis;
+}
+
+export function 宿主文档() {
+  try {
+    const w = 宿主窗();
+    if (w && w.document) return w.document;
+  } catch (_) {}
+  return typeof document !== 'undefined' ? document : null;
+}
+
+export function 读当前角色键(win = 宿主窗()) {
+  try {
+    const st = win && win.SillyTavern;
+    const ctx = st && typeof st.getContext === 'function' ? st.getContext() : null;
+    if (!ctx) return undefined;
+    if (ctx.groupId != null && ctx.groupId !== '') return 'group:' + String(ctx.groupId);
+    const id = ctx.characterId;
+    if (id === undefined || id === null || id === '') return null;
+    const list = ctx.characters;
+    const ch = Array.isArray(list) ? list[id] : (list && list[id]);
+    if (ch && ch.avatar) return 'char:' + String(ch.avatar);
+    return 'charId:' + String(id);
+  } catch (_) {
+    return undefined;
+  }
+}
+
+export function 计算境界信息(power) {
+  const v = Math.max(0, Math.round(Number(power) || 0));
+  let curIdx = 0;
+  for (let i = 0; i < 境界阶梯.length; i++) {
+    if (v >= 境界阶梯[i].min) curIdx = i;
+  }
+  const cur = 境界阶梯[curIdx];
+  const next = 境界阶梯[curIdx + 1] || null;
+  return {
+    name: cur.name,
+    chars: cur.name.split(''),
+    nextName: next ? next.name : null,
+    diff: next ? Math.max(0, next.min - v) : 0,
+  };
+}
+
+export function 默认状态() {
+  return {
+    世界: {
+      日期: '2187-07-02',
+      时段: '黄昏',
+      时间: '18:30',
+      天气: '酸雨',
+      所在城市: '霓渊市',
+      当前区域: '下城九号街角',
+      治安态: '黑市活跃',
+    },
+    玩家: {
+      档案: { 姓名: '未建档', 性别: '男', 出身: '江湖散人', 所属势力: '散人', 称号: '' },
+      属性: { 力量: 60, 敏捷: 60, 内力: 60, 体质: 60, 精神: 60 },
+      派生: { 战力值: 60, 境界: '凡躯境', 最大生命: 220, 最大内力: 220, 最大精神: 220, 最大体力: 220 },
+      状态: { 生命: 220, 内力: 220, 精神: 220, 体力: 220, 义体负荷: 0, 异常状态: [] },
+      功法: {},
+      义体: { 神经: null, 躯干: null, 四肢: null, 感官: null },
+      装备: { 武器: null, 防具: null, 饰品: null },
+      背包: {},
+      信用点: 0,
+      江湖声望: 0,
+    },
+    战斗: { 交战中: false, 敌方简报: '', 环境修正: '' },
+    在场: [],
+    人物: {},
+    势力关系: {},
+    任务: {},
+    据点: {},
+    世界演进: {
+      暗流阶段: 0,
+      动态事件: { 荒原变异潮: '潜伏', 天工秘研: '潜伏', 影杀契约: '潜伏', 古武遗迹: '潜伏', 锈钉城暴动: '潜伏' },
+      节点: {},
+    },
+    _nextUid: 1,
+  };
+}
+
+function 读最新楼层号() {
+  try {
+    if (typeof getLastMessageId === 'function') {
+      const n = Number(getLastMessageId());
+      if (Number.isInteger(n) && n >= 0) return n;
+    }
+  } catch (_) {}
+  try {
+    const w = 宿主窗();
+    if (w && typeof w.getLastMessageId === 'function') {
+      const n = Number(w.getLastMessageId());
+      if (Number.isInteger(n) && n >= 0) return n;
+    }
+  } catch (_) {}
+  return -1;
+}
+
+export function 读原生变量() {
+  const msgId = 读最新楼层号();
+  const w = 宿主窗();
+  try {
+    const mvu = (typeof Mvu !== 'undefined' && Mvu) || (w && w.Mvu);
+    if (mvu && typeof mvu.getMvuData === 'function') {
+      const d = mvu.getMvuData(msgId >= 0 ? { type: 'message', message_id: msgId } : { type: 'message' });
+      const sd = (d && d.stat_data) || (d && d.data && d.data.stat_data);
+      if (sd && typeof sd === 'object') return sd;
+    }
+  } catch (_) {}
+  try {
+    const gv = typeof getVariables === 'function' ? getVariables : (w && typeof w.getVariables === 'function' ? w.getVariables : null);
+    if (gv) {
+      const v = gv(msgId >= 0 ? { type: 'message', message_id: msgId } : { type: 'message' });
+      if (v && v.stat_data && typeof v.stat_data === 'object') return v.stat_data;
+      if (v && (v.玩家 || v.世界)) return v;
+    }
+  } catch (_) {}
+  return null;
+}
+
+export function 读快照() {
+  const raw = 读原生变量();
+  const base = 默认状态();
+  if (!raw || typeof raw !== 'object') return base;
+  const s = {
+    世界: Object.assign({}, base.世界, raw.世界 || {}),
+    玩家: {
+      档案: Object.assign({}, base.玩家.档案, raw.玩家?.档案 || {}),
+      属性: Object.assign({}, base.玩家.属性, raw.玩家?.属性 || {}),
+      派生: Object.assign({}, base.玩家.派生, raw.玩家?.派生 || {}),
+      状态: Object.assign({}, base.玩家.状态, raw.玩家?.状态 || {}),
+      功法: raw.玩家?.功法 && typeof raw.玩家.功法 === 'object' ? raw.玩家.功法 : {},
+      义体: Object.assign({}, base.玩家.义体, raw.玩家?.义体 || {}),
+      装备: Object.assign({}, base.玩家.装备, raw.玩家?.装备 || {}),
+      背包: raw.玩家?.背包 && typeof raw.玩家.背包 === 'object' ? raw.玩家.背包 : {},
+      信用点: Number.isFinite(Number(raw.玩家?.信用点)) ? Number(raw.玩家.信用点) : 0,
+      江湖声望: Number.isFinite(Number(raw.玩家?.江湖声望)) ? Number(raw.玩家.江湖声望) : 0,
+    },
+    战斗: Object.assign({}, base.战斗, raw.战斗 || {}),
+    在场: Array.isArray(raw.在场) ? raw.在场.slice() : [],
+    人物: raw.人物 && typeof raw.人物 === 'object' ? raw.人物 : {},
+    势力关系: raw.势力关系 && typeof raw.势力关系 === 'object' ? raw.势力关系 : {},
+    任务: raw.任务 && typeof raw.任务 === 'object' ? raw.任务 : {},
+    据点: raw.据点 && typeof raw.据点 === 'object' ? raw.据点 : {},
+    世界演进: {
+      暗流阶段: Math.max(0, Math.min(3, Math.round(Number(raw.世界演进?.暗流阶段) || 0))),
+      动态事件: Object.assign({}, base.世界演进.动态事件, raw.世界演进?.动态事件 || {}),
+      节点: raw.世界演进?.节点 && typeof raw.世界演进.节点 === 'object' ? raw.世界演进.节点 : {},
+    },
+    _nextUid: Number(raw._nextUid) || 1,
+  };
+  if (!Array.isArray(s.玩家.状态.异常状态)) s.玩家.状态.异常状态 = [];
+  const a = s.玩家.属性;
+  const avg = Math.round(((+a.力量 || 0) + (+a.敏捷 || 0) + (+a.内力 || 0) + (+a.体质 || 0) + (+a.精神 || 0)) / 5);
+  s.玩家.派生.战力值 = Number.isFinite(Number(raw.玩家?.派生?.战力值)) ? Number(raw.玩家.派生.战力值) : avg;
+  s.玩家.派生.境界 = raw.玩家?.派生?.境界 || 计算境界信息(s.玩家.派生.战力值).name;
+  return s;
+}
+
+export function 计算据点汇总(basesObj) {
+  const entries = Object.entries(basesObj && typeof basesObj === 'object' ? basesObj : {});
+  let active = 0;
+  let dailyIncome = 0;
+  for (const [, b] of entries) {
+    if (!b || typeof b !== 'object') continue;
+    const isOk = (b.状态 || '正常') === '正常';
+    if (isOk) active += 1;
+    const funcs = Array.isArray(b.功能) ? b.功能 : [];
+    if (isOk && funcs.includes('收入')) {
+      dailyIncome += 据点收入表[b.规模] || 0;
+    }
+  }
+  return { total: entries.length, active, dailyIncome };
+}
+
+export function 计算单据点日收(base) {
+  if (!base || (base.状态 || '正常') !== '正常') return 0;
+  const funcs = Array.isArray(base.功能) ? base.功能 : [];
+  if (!funcs.includes('收入')) return 0;
+  return 据点收入表[base.规模] || 0;
+}
+
+export function 切换人物置顶(npcName) {
+  const msgId = 读最新楼层号();
+  const w = 宿主窗();
+  const gv = typeof getVariables === 'function' ? getVariables : (w && typeof w.getVariables === 'function' ? w.getVariables : null);
+  const sv = typeof setVariables === 'function' ? setVariables : (w && typeof w.setVariables === 'function' ? w.setVariables : null);
+  if (!gv || !sv || !npcName) return false;
+  try {
+    const opt = msgId >= 0 ? { type: 'message', message_id: msgId } : { type: 'message' };
+    const full = gv(opt) || {};
+    const sd = full.stat_data ? JSON.parse(JSON.stringify(full.stat_data)) : null;
+    if (!sd || !sd.人物 || !sd.人物[npcName]) return false;
+    sd.人物[npcName].置顶 = !sd.人物[npcName].置顶;
+    sv({ ...full, stat_data: sd }, opt);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+export function 写入最新楼层存档(newStatData) {
+  const msgId = 读最新楼层号();
+  const w = 宿主窗();
+  const gv = typeof getVariables === 'function' ? getVariables : (w && typeof w.getVariables === 'function' ? w.getVariables : null);
+  const sv = typeof setVariables === 'function' ? setVariables : (w && typeof w.setVariables === 'function' ? w.setVariables : null);
+  if (!gv || !sv) return false;
+  try {
+    const opt = msgId >= 0 ? { type: 'message', message_id: msgId } : { type: 'message' };
+    const full = gv(opt) || {};
+    const next = Object.assign({}, full, { stat_data: newStatData, display_data: newStatData });
+    sv(next, opt);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+export function 填入酒馆输入框(text) {
+  const line = String(text || '').trim();
+  if (!line) return false;
+  const doc = 宿主文档();
+  if (!doc || !doc.querySelector) return false;
+  const ta = doc.querySelector('#send_textarea');
+  if (!ta) return false;
+  const prev = String(ta.value || '').trim();
+  ta.value = prev ? (prev + '\n' + line) : line;
+  try {
+    const w = 宿主窗();
+    const Ev = (w && w.Event) || Event;
+    ta.dispatchEvent(new Ev('input', { bubbles: true }));
+  } catch (_) {}
+  try { if (typeof ta.focus === 'function') ta.focus(); } catch (_) {}
+  return true;
+}
+
+export function 是女性角色(gender) {
+  const g = String(gender || '').trim().toLowerCase();
+  return g === '女' || g.includes('女') || g === 'female' || g === 'f';
+}

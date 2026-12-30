@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node test/smoke-shell.mjs"
+    "test": "node test/smoke-shell.mjs && node test/smoke-cyberwuxia.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
