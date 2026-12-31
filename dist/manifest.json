@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "repo": "azoth8010/st-frontend",
-  "version": "1.3.1",
-  "builtAt": 1798651845752,
+  "version": "1.3.2",
+  "builtAt": 1798696875916,
   "artifacts": {
     "manfan": {
       "file": "dist/manfan.bundle.js",
-      "bytes": 298560,
-      "sha256": "75c902e484a370801e34bc6f0f90d49046fb10442bdd991e8228876c9a4c09b9"
+      "bytes": 298471,
+      "sha256": "3f5bc911283e778848454731a9de330d72a87075d21accb581103c40a76141ed"
     },
     "cyberwuxia": {
       "file": "dist/cyberwuxia.bundle.js",

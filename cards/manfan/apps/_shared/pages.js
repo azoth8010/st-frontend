@@ -482,7 +482,7 @@ export function 创建页面渲染器(ctx) {
     const top = 元素('div', 'dmk-ava-top');
     const prev = 元素('div', 'dmk-ava-prev');
     const meta = 元素('div', 'dmk-ava-meta');
-    meta.appendChild(元素('div', null, '输入图片地址（支持 https://、http://、/相对路径 或 data:image/）。'));
+    meta.appendChild(元素('div', null, '输入图片地址（支持 https://、http:// 或 data:image/）。'));
     const status = 元素('div', 'dmk-ava-status', '');
     meta.appendChild(status);
     top.appendChild(prev);
@@ -520,7 +520,7 @@ export function 创建页面渲染器(ctx) {
       const clean = 校验头像URL(raw);
       if (!clean) {
         绘默认预览();
-        设状态('地址格式无效，请使用 http(s)://、/相对路径 或 data:image/', 'is-err');
+        设状态('地址格式无效，请使用 http(s):// 或 data:image/', 'is-err');
         return;
       }
       const im = 元素('img');
@@ -553,7 +553,7 @@ export function 创建页面渲染器(ctx) {
     const urlInput = 元素('input', 'dmk-ava-url');
     urlInput.type = 'text';
     urlInput.inputMode = 'url';
-    urlInput.placeholder = 'https://.../avatar.webp 或 /user/images/npc.png';
+    urlInput.placeholder = 'https://.../avatar.webp';
     urlInput.value = info.customUrl;
     urlInput.setAttribute('aria-label', '角色头像图片地址');
     urlInput.addEventListener('input', function () { 刷预览(urlInput.value); });
@@ -585,8 +585,8 @@ export function 创建页面渲染器(ctx) {
       }
       const res = 存自定义头像(名, raw, win);
       if (!res.ok) {
-        设状态('地址格式无效，请使用 http(s)://、/相对路径 或 data:image/', 'is-err');
-        交互.轻提示('地址格式无效，请使用 http(s)://、/相对路径 或 data:image/。');
+        设状态('地址格式无效，请使用 http(s):// 或 data:image/', 'is-err');
+        交互.轻提示('地址格式无效，请使用 http(s):// 或 data:image/。');
         return;
       }
       关头像弹窗();
