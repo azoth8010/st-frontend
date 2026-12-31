@@ -12,9 +12,17 @@
 
 import { 格式化时刻, 格式化位置, 深度名 } from '../../adapter.js';
 import * as 交互 from './interaction.js';
-import { 地图配置, 地图仓库兜底, 头像地址, 菜缩略图地址, 菜原图地址 } from '../../map-config.js';
+import { 地图配置, 地图仓库兜底, 菜缩略图地址, 菜原图地址 } from '../../map-config.js';
 import { 挂载弹性图 } from './asset-resilience.js';
 import { 播放音效 } from './audio.js';
+import {
+  校验头像URL,
+  存自定义头像,
+  恢复默认头像,
+  解析角色头像,
+  挂载角色头像图,
+  自定义头像微提示,
+} from './npc-avatars.js';
 
 export const 主页表 = ['玩家', '背包', '世界', '关系', '料理'];
 
@@ -213,12 +221,49 @@ export const 页面样式 = `
 .dmk-who.is-here{border-left-color:var(--crimson)}
 .dmk-here-tag{font:700 10.5px var(--serif);padding:1px 6px;margin-left:6px;transform:skewX(-10deg);
   background:var(--crimson);color:var(--crimson-ink);vertical-align:middle;white-space:nowrap}
-.dmk-avatar{width:78px;height:84px;flex:0 0 78px;background:var(--ribbon);color:var(--ribbon-ink);
+.dmk-avatar{width:78px;height:84px;flex:0 0 78px;padding:0;border-top:0;border-bottom:0;
+  background:var(--ribbon);color:var(--ribbon-ink);appearance:none;cursor:pointer;
   display:flex;align-items:center;justify-content:center;font:700 24px var(--serif);
   border-left:3px solid var(--teal);border-right:3px solid var(--teal);
-  overflow:hidden;position:relative}
+  overflow:hidden;position:relative;-webkit-tap-highlight-color:transparent}
 .dmk-who.is-here .dmk-avatar{border-left-color:var(--crimson);border-right-color:var(--crimson)}
 .dmk-avatar img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block}
+.dmk-ava-media{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.dmk-ava-badge{position:absolute;left:0;right:0;bottom:0;padding:1px 4px;
+  background:rgba(12,18,22,.72);color:#f5f4f0;font:600 10px/1.35 var(--sans);
+  text-align:center;letter-spacing:.04em;opacity:.84;pointer-events:none;
+  transition:opacity 120ms,background 120ms}
+.dmk-avatar[data-custom="1"] .dmk-ava-badge{background:var(--teal);color:var(--teal-ink);opacity:.94}
+.dmk-avatar:hover .dmk-ava-badge,.dmk-avatar:focus-visible .dmk-ava-badge{background:var(--crimson);color:var(--crimson-ink);opacity:1}
+
+/* 自定义角色头像编辑弹窗 */
+.dmk-ava-scrim{position:fixed;inset:0;z-index:2147483646;pointer-events:auto;
+  display:flex;align-items:center;justify-content:center;padding:20px;
+  background:rgba(10,15,20,.68);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.dmk-ava-card{width:min(440px,100%);max-height:90dvh;overflow:auto;display:flex;flex-direction:column;
+  background:var(--slip);color:var(--ink);border:1.5px solid var(--crimson);
+  box-shadow:var(--panel-shadow)}
+.dmk-ava-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 14px;background:var(--slip);color:var(--ink);
+  border-bottom:1px solid var(--hairline-strong)}
+.dmk-ava-hd b{font:700 15px var(--serif);letter-spacing:.06em;display:block}
+.dmk-ava-hd small{font:600 11.5px var(--sans);color:var(--ink-3);display:block;margin-top:2px}
+.dmk-ava-bd{padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.dmk-ava-top{display:flex;gap:14px;align-items:center}
+.dmk-ava-prev{width:78px;height:84px;flex:0 0 78px;background:var(--ribbon);color:var(--ribbon-ink);
+  display:flex;align-items:center;justify-content:center;font:700 24px var(--serif);
+  border-left:3px solid var(--crimson);border-right:3px solid var(--crimson);overflow:hidden}
+.dmk-ava-prev img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block}
+.dmk-ava-meta{flex:1;display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink-2);line-height:1.5}
+.dmk-ava-status{font:600 12px/1.45 var(--sans);color:var(--ink-3)}
+.dmk-ava-status.is-ok{color:var(--ok)}
+.dmk-ava-status.is-err{color:var(--crimson)}
+.dmk-ava-url{width:100%;min-height:40px;padding:8px 10px;border:1.5px solid var(--hairline-strong);
+  background:var(--canvas);color:var(--ink);font:500 13.5px/1.3 var(--sans);border-radius:0}
+.dmk-ava-url:focus{border-color:var(--crimson);outline:2px solid rgba(207,31,60,.28);outline-offset:0}
+.dmk-ava-acts{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.dmk-ava-notice{margin:0;padding-top:10px;border-top:1px dashed var(--hairline-strong);
+  font:500 11.5px/1.55 var(--sans);color:var(--ink-3)}
 .dmk-who .info{flex:1;min-width:0}
 .dmk-who .nm{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
   font:700 16px var(--serif)}
@@ -392,6 +437,181 @@ export function 创建灯箱控制器(opts) {
 /** 创建五页共享渲染器。 */
 export function 创建页面渲染器(ctx) {
   const { win, 容器, 状态, 请求渲染, 切页, 元素, 清空, 开灯箱 } = ctx;
+  const 弹窗宿主 = ctx.根容器 || 容器;
+  let 头像弹窗层 = null;
+
+  function 关头像弹窗() {
+    if (头像弹窗层 && 头像弹窗层.parentNode) 头像弹窗层.parentNode.removeChild(头像弹窗层);
+    头像弹窗层 = null;
+  }
+
+  function 头像弹窗已开() {
+    return !!头像弹窗层;
+  }
+
+  function 打开头像弹窗(名) {
+    关头像弹窗();
+    const info = 解析角色头像(名, win);
+    const 当前态文案 = info.isCustom ? '已自定义' : (info.defaultUrl ? '内置默认图' : '首字占位');
+
+    头像弹窗层 = 元素('div', 'dmk-ava-scrim dmk-pages-scope');
+    头像弹窗层.setAttribute('role', 'dialog');
+    头像弹窗层.setAttribute('aria-modal', 'true');
+    头像弹窗层.setAttribute('aria-label', '自定义角色头像');
+    头像弹窗层.addEventListener('click', function (e) {
+      if (e.target === 头像弹窗层) 关头像弹窗();
+    });
+
+    const card = 元素('div', 'dmk-ava-card');
+    const hd = 元素('div', 'dmk-ava-hd');
+    const titleWrap = 元素('div');
+    titleWrap.appendChild(元素('b', null, String(名) + ' · 自定义头像'));
+    titleWrap.appendChild(元素('small', null, '当前：' + 当前态文案));
+    const xBtn = 元素('button', 'dmk-lb-x');
+    xBtn.type = 'button';
+    xBtn.setAttribute('aria-label', '关闭编辑框');
+    const ic = 元素('span');
+    ic.style.display = 'inline-flex';
+    ic.innerHTML = 关图标SVG;
+    if (ic.firstChild) xBtn.appendChild(ic.firstChild);
+    xBtn.addEventListener('click', 关头像弹窗);
+    hd.appendChild(titleWrap);
+    hd.appendChild(xBtn);
+
+    const bd = 元素('div', 'dmk-ava-bd');
+    const top = 元素('div', 'dmk-ava-top');
+    const prev = 元素('div', 'dmk-ava-prev');
+    const meta = 元素('div', 'dmk-ava-meta');
+    meta.appendChild(元素('div', null, '输入图片地址（支持 https://、http://、/相对路径 或 data:image/）。'));
+    const status = 元素('div', 'dmk-ava-status', '');
+    meta.appendChild(status);
+    top.appendChild(prev);
+    top.appendChild(meta);
+    bd.appendChild(top);
+
+    let 预览令牌 = 0;
+    function 设状态(文案, 类) {
+      status.textContent = 文案 || '';
+      status.className = 'dmk-ava-status' + (类 ? ' ' + 类 : '');
+    }
+    function 绘默认预览() {
+      清空(prev);
+      if (info.defaultUrl) {
+        const fb = 元素('img');
+        fb.alt = String(名);
+        fb.decoding = 'async';
+        挂载弹性图(fb, info.defaultUrl, {
+          回调失败: function () { 清空(prev); prev.textContent = String(名 || '？').slice(0, 1); },
+          win,
+        });
+        prev.appendChild(fb);
+      } else {
+        prev.textContent = String(名 || '？').slice(0, 1);
+      }
+    }
+    function 刷预览(rawVal) {
+      const tok = ++预览令牌;
+      const raw = String(rawVal || '').trim();
+      if (!raw) {
+        绘默认预览();
+        设状态(info.defaultUrl ? '当前留空，保存后将使用内置默认图' : '当前留空，保存后将显示首字占位', '');
+        return;
+      }
+      const clean = 校验头像URL(raw);
+      if (!clean) {
+        绘默认预览();
+        设状态('地址格式无效，请使用 http(s)://、/相对路径 或 data:image/', 'is-err');
+        return;
+      }
+      const im = 元素('img');
+      im.alt = String(名);
+      im.decoding = 'async';
+      im.referrerPolicy = 'no-referrer';
+      im.setAttribute('data-avatar-source', 'custom-preview');
+      let 已处理 = false;
+      const 失败 = function () {
+        if (tok !== 预览令牌 || 已处理) return;
+        已处理 = true;
+        绘默认预览();
+        设状态('图片加载失败，保存后显示时将自动回退默认图或首字', 'is-err');
+      };
+      const 成功 = function () {
+        if (tok !== 预览令牌 || 已处理) return;
+        已处理 = true;
+        设状态('预览正常', 'is-ok');
+      };
+      im.onerror = 失败;
+      im.addEventListener('error', 失败);
+      im.onload = 成功;
+      im.addEventListener('load', 成功);
+      清空(prev);
+      prev.appendChild(im);
+      im.src = clean;
+      设状态('正在加载预览…', '');
+    }
+
+    const urlInput = 元素('input', 'dmk-ava-url');
+    urlInput.type = 'text';
+    urlInput.inputMode = 'url';
+    urlInput.placeholder = 'https://.../avatar.webp 或 /user/images/npc.png';
+    urlInput.value = info.customUrl;
+    urlInput.setAttribute('aria-label', '角色头像图片地址');
+    urlInput.addEventListener('input', function () { 刷预览(urlInput.value); });
+
+    const acts = 元素('div', 'dmk-ava-acts');
+    const resetBtn = 元素('button', 'dmk-btn is-ghost dmk-ava-reset', '恢复默认');
+    resetBtn.type = 'button';
+    resetBtn.addEventListener('click', function () {
+      const res = 恢复默认头像(名, win);
+      if (res.changed) {
+        关头像弹窗();
+        交互.轻提示('已恢复「' + 名 + '」默认头像');
+      } else {
+        urlInput.value = '';
+        刷预览('');
+        交互.轻提示('当前已为默认头像');
+      }
+    });
+
+    const saveBtn = 元素('button', 'dmk-btn dmk-ava-save', '保存');
+    saveBtn.type = 'button';
+    function 提交保存() {
+      const raw = String(urlInput.value || '').trim();
+      if (!raw) {
+        恢复默认头像(名, win);
+        关头像弹窗();
+        交互.轻提示('已恢复「' + 名 + '」默认头像');
+        return;
+      }
+      const res = 存自定义头像(名, raw, win);
+      if (!res.ok) {
+        设状态('地址格式无效，请使用 http(s)://、/相对路径 或 data:image/', 'is-err');
+        交互.轻提示('地址格式无效，请使用 http(s)://、/相对路径 或 data:image/。');
+        return;
+      }
+      关头像弹窗();
+      交互.轻提示('已保存「' + 名 + '」自定义头像');
+    }
+    saveBtn.addEventListener('click', 提交保存);
+    urlInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        提交保存();
+      }
+    });
+
+    acts.appendChild(resetBtn);
+    acts.appendChild(saveBtn);
+    bd.appendChild(urlInput);
+    bd.appendChild(acts);
+    bd.appendChild(元素('p', 'dmk-ava-notice', 自定义头像微提示));
+
+    card.appendChild(hd);
+    card.appendChild(bd);
+    头像弹窗层.appendChild(card);
+    弹窗宿主.appendChild(头像弹窗层);
+    刷预览(info.customUrl);
+  }
 
   function 标头(文字, 小字, 色) {
     const rh = 元素('div', 'dmk-rh');
@@ -475,19 +695,29 @@ export function 创建页面渲染器(ctx) {
   }
 
   function 头像块(名) {
-    const 址 = 头像地址(名);
-    if (!址) return 元素('div', 'dmk-avatar', String(名).slice(0, 1));
-    const d = 元素('div', 'dmk-avatar');
-    const img = 元素('img');
-    img.alt = 名;
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    挂载弹性图(img, 址, {
-      回调失败: function () { d.textContent = String(名).slice(0, 1); },
+    const btn = 元素('button', 'dmk-avatar is-editable');
+    btn.type = 'button';
+    btn.title = '点击自定义头像';
+    btn.setAttribute('aria-label', '自定义 ' + String(名) + ' 的头像');
+    btn.setAttribute('data-npc-name', String(名));
+    const media = 元素('span', 'dmk-ava-media');
+    const info = 挂载角色头像图({
+      容器: media,
+      名,
+      元素,
+      清空,
       win,
+      挂载弹性图,
+      loading: 'lazy',
     });
-    d.appendChild(img);
-    return d;
+    btn.setAttribute('data-npc-key', info.key || '');
+    btn.setAttribute('data-custom', info.isCustom ? '1' : '0');
+    btn.appendChild(media);
+    const badge = 元素('span', 'dmk-ava-badge', info.isCustom ? '自定义' : '换图');
+    badge.setAttribute('aria-hidden', 'true');
+    btn.appendChild(badge);
+    btn.addEventListener('click', function () { 打开头像弹窗(名); });
+    return btn;
   }
 
   function 页玩家(s) {
@@ -1150,5 +1380,7 @@ export function 创建页面渲染器(ctx) {
     页料理,
     标头,
     行,
+    关头像弹窗,
+    头像弹窗已开,
   };
 }

@@ -5,7 +5,10 @@
 import { 深度名 } from '../../adapter.js';
 import { 角色slug } from '../../map-config.js';
 import { 主页表 } from '../_shared/pages.js';
+import { 校验头像URL, 读自定义头像版本 } from '../_shared/npc-avatars.js';
 import { 隐藏球样式ID, 字体样式ID, 场景亮度映射, 场景背景映射, 图标SVG, 隐藏球规则 } from './styles.js';
+
+export { 校验头像URL };
 
 export const 模式键 = 'dmk:mode';
 export const 主题键 = 'dmk:theme';
@@ -66,15 +69,6 @@ export function 读当前角色键(win) {
   }
 }
 
-export function 校验头像URL(url) {
-  const s = String(url || '').trim();
-  if (!s) return '';
-  if (/^https?:\/\//i.test(s)) return s;
-  if (/^\/(?!\/)/.test(s)) return s;
-  if (/^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,/i.test(s)) return s;
-  return '';
-}
-
 export function 计算哈希(str) {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) {
@@ -88,14 +82,15 @@ export function 统计元素(el, sel) {
   try { return el && el.querySelectorAll ? el.querySelectorAll(sel).length : 0; } catch (e) { return 0; }
 }
 
-export function 计算楼层指纹(mesEl, 玩家头像) {
+export function 计算楼层指纹(mesEl, 玩家头像, npc头像版本) {
   const mesid = (mesEl && mesEl.getAttribute && mesEl.getAttribute('mesid')) || '';
   const isUser = (mesEl && mesEl.getAttribute && mesEl.getAttribute('is_user')) || '';
   const txt = String((mesEl && mesEl.textContent) || '');
   const cgN = 统计元素(mesEl, 'figure[data-id]');
   const qN = 统计元素(mesEl, '.mz-qw, .custom-mz-qw');
   const dN = 统计元素(mesEl, '.mz-d, .custom-mz-d');
-  const sig = mesid + '|' + isUser + '|' + (玩家头像 || '') + '|' + cgN + ',' + qN + ',' + dN + '|' + txt;
+  const npcVer = npc头像版本 !== undefined ? String(npc头像版本) : 读自定义头像版本();
+  const sig = mesid + '|' + isUser + '|' + (玩家头像 || '') + '|' + npcVer + '|' + cgN + ',' + qN + ',' + dN + '|' + txt;
   return txt.length + ':' + 计算哈希(sig);
 }
 

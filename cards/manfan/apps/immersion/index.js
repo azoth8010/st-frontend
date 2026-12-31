@@ -9,11 +9,12 @@
 
 import { 深度名, 格式化时刻 } from '../../adapter.js';
 import * as 交互 from '../_shared/interaction.js';
-import { 头像地址, 角色slug, 菜原图地址, 菜缩略图地址 } from '../../map-config.js';
+import { 角色slug, 菜原图地址, 菜缩略图地址 } from '../../map-config.js';
 import { 骰子已开, 设骰子开关, 读池, 掷一轮, 订阅骰池 } from '../../dice.js';
 import { 触发扎营, 打开D100快掷, 销毁快掷弹窗, 构建暗骰池预览块, 挂载宿主快捷入口 } from '../_shared/quick-actions.js';
 import { 主页表, 页面样式, 创建页面渲染器, 创建灯箱控制器 } from '../_shared/pages.js';
 import { 挂载弹性图, 构建离线与更新块 } from '../_shared/asset-resilience.js';
+import { NPC头像事件名, 读自定义头像版本, 挂载角色头像图 } from '../_shared/npc-avatars.js';
 import { 获取音频引擎, 构建音频控制块, 读音频配置, 设为音频活跃, 更新音频场景, 销毁音频 } from '../_shared/audio.js';
 import { 沉浸令牌CSS } from './tokens.js';
 import { 根ID, 场景背景映射, 罪色表, 布局样式 } from './styles.js';
@@ -66,7 +67,6 @@ export function 挂载沉浸() {
   挂载字体(doc);
 
   const 元素 = (t, c, x) => 元素生成(doc, t, c, x);
-  const 头像缓存 = new Map();
   const 楼层缓存 = new WeakMap();
 
   const root = 元素('div');
@@ -480,6 +480,7 @@ export function 挂载沉浸() {
   const 页面渲染器 = 创建页面渲染器({
     win,
     容器: pageHost,
+    根容器: root,
     状态,
     请求渲染: function () { 渲染主区(交互.读()); },
     切页: 切换页面,
@@ -1229,32 +1230,30 @@ export function 挂载沉浸() {
   }
 
   /* ---- 故事流解析与构建 ---- */
-  function 取头像缓存(name) {
-    if (头像缓存.has(name)) return 头像缓存.get(name);
-    const url = 头像地址(name) || '';
-    头像缓存.set(name, url);
-    return url;
-  }
-
   function 创建头像框(name, cls, customUrl) {
     const d = 元素('div', cls);
-    const url = customUrl !== undefined ? 校验头像URL(customUrl) : 取头像缓存(name);
-    if (!url) { d.textContent = String(name || '？').slice(0, 1); return d; }
-    const img = 元素('img');
-    img.alt = String(name || '');
-    img.loading = customUrl !== undefined ? 'eager' : 'lazy';
-    img.decoding = 'async';
     if (customUrl !== undefined) {
+      const url = 校验头像URL(customUrl);
+      if (!url) { d.textContent = String(name || '？').slice(0, 1); return d; }
+      const img = 元素('img');
+      img.alt = String(name || '');
+      img.loading = 'eager';
+      img.decoding = 'async';
       img.referrerPolicy = 'no-referrer';
       img.addEventListener('error', function () { 清空节点(d); d.textContent = String(name || '？').slice(0, 1); });
       img.src = url;
-    } else {
-      挂载弹性图(img, url, {
-        回调失败: function () { 清空节点(d); d.textContent = String(name || '？').slice(0, 1); },
-        win,
-      });
+      d.appendChild(img);
+      return d;
     }
-    d.appendChild(img);
+    挂载角色头像图({
+      容器: d,
+      名: name,
+      元素,
+      清空: 清空节点,
+      win,
+      挂载弹性图,
+      loading: 'lazy',
+    });
     return d;
   }
 
@@ -1715,6 +1714,7 @@ export function 挂载沉浸() {
     const startIdx = Math.max(0, total - 状态.显示楼数);
     const slice = allMes.slice(startIdx);
     const hiddenCount = startIdx;
+    const npc头像版本 = 读自定义头像版本(win);
 
     if (!强制重建 && 上次切片.length > 0 && !当前向导) {
       const shift = slice.length ? 上次切片.indexOf(slice[0]) : -1;
@@ -1748,7 +1748,7 @@ export function 挂载沉浸() {
           const startCheck = (仅末楼 && 重叠长 === slice.length && 重叠长 > 0) ? 重叠长 - 1 : 0;
           for (let i = startCheck; i < 重叠长; i++) {
             const mesEl = slice[i];
-            const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
+            const fp = 计算楼层指纹(mesEl, 状态.玩家头像, npc头像版本);
             const hit = 楼层缓存.get(mesEl);
             if (hit && hit.fp === fp) continue;
             const fresh = 构建楼层内容(mesEl, s);
@@ -1770,7 +1770,7 @@ export function 挂载沉浸() {
 
           for (let i = 重叠长; i < slice.length; i++) {
             const mesEl = slice[i];
-            const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
+            const fp = 计算楼层指纹(mesEl, 状态.玩家头像, npc头像版本);
             const fresh = 构建楼层内容(mesEl, s);
             const 是空 = !fresh || !fresh.children || fresh.children.length === 0;
             楼层缓存.set(mesEl, { fp, node: fresh, 空: 是空 });
@@ -1808,7 +1808,7 @@ export function 挂载沉浸() {
     let 可见楼 = 0;
     const 待追加 = [];
     slice.forEach(function (mesEl) {
-      const fp = 计算楼层指纹(mesEl, 状态.玩家头像);
+      const fp = 计算楼层指纹(mesEl, 状态.玩家头像, npc头像版本);
       const node = 构建楼层内容(mesEl, s);
       const 是空 = !node || !node.children || node.children.length === 0;
       楼层缓存.set(mesEl, { fp, node, 空: 是空 });
@@ -1962,6 +1962,7 @@ export function 挂载沉浸() {
     root.setAttribute('data-hidden', '1');
     设手机抽屉(false);
     灯箱.关灯箱();
+    页面渲染器.关头像弹窗();
     关音频面板();
     关设置();
     解绑聊天观察();
@@ -1971,6 +1972,7 @@ export function 挂载沉浸() {
 
   const 键盘处理 = function (e) {
     if (!状态.显示 || 已隐藏 || 已销毁 || e.key !== 'Escape') return;
+    if (页面渲染器.头像弹窗已开()) { e.stopPropagation(); 页面渲染器.关头像弹窗(); return; }
     if (灯箱.已开()) { e.stopPropagation(); 灯箱.关灯箱(); return; }
     if (音频层) { e.stopPropagation(); 关音频面板(); return; }
     if (设置层) { e.stopPropagation(); 关设置(); return; }
@@ -2069,6 +2071,21 @@ export function 挂载沉浸() {
   };
   try { win.addEventListener('mz-audio-change', 同步音频状态); } catch (e) {}
 
+  const 同步NPC头像 = function () {
+    if (已销毁) return;
+    待全刷 = true;
+    clearTimeout(刷流计时);
+    if (状态.显示 && !已隐藏) {
+      if (状态.页 === '剧情') {
+        待全刷 = false;
+        渲染故事流(交互.读(), true);
+      } else if (状态.页 === '关系') {
+        渲染主区(交互.读());
+      }
+    }
+  };
+  try { win.addEventListener(NPC头像事件名, 同步NPC头像); } catch (e) {}
+
   const 自身窗 = typeof window !== 'undefined' ? window : win;
   const 卸载处理 = function () { if (!已销毁) api.销毁(); };
   try { 自身窗.addEventListener('pagehide', 卸载处理, { once: true }); } catch (e) {}
@@ -2099,18 +2116,19 @@ export function 挂载沉浸() {
       try { win.removeEventListener('dmk-setup-ready', 同步向导就绪); } catch (e) {}
       try { win.removeEventListener('mz-theme-change', 同步主题); } catch (e) {}
       try { win.removeEventListener('mz-audio-change', 同步音频状态); } catch (e) {}
+      try { win.removeEventListener(NPC头像事件名, 同步NPC头像); } catch (e) {}
       try { doc.removeEventListener('keydown', 键盘处理); } catch (e) {}
       try { 自身窗.removeEventListener('pagehide', 卸载处理); } catch (e) {}
       try { 自身窗.removeEventListener('unload', 卸载处理); } catch (e) {}
       清理内嵌向导();
       灯箱.关灯箱();
+      页面渲染器.关头像弹窗();
       关音频面板();
       关设置();
       销毁快掷弹窗(doc);
       if (!win.__DMK_SHELL__) 销毁音频(win);
       if (doc.body.getAttribute('data-dmk-mode') === 'immersion') doc.body.removeAttribute('data-dmk-mode');
       恢复宿主滚动();
-      头像缓存.clear();
       if (root.parentNode) root.parentNode.removeChild(root);
       try { delete win.__DMK_IMMERSION__; } catch (e) { win.__DMK_IMMERSION__ = undefined; }
       单例 = null;

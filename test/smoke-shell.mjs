@@ -26,6 +26,7 @@ function 复制(源相对, 目标相对) {
 复制(path.join('apps', '_shared', 'quick-actions.js'), path.join('apps', '_shared', 'quick-actions.mjs'));
 复制(path.join('apps', '_shared', 'asset-resilience.js'), path.join('apps', '_shared', 'asset-resilience.mjs'));
 复制(path.join('apps', '_shared', 'audio.js'), path.join('apps', '_shared', 'audio.mjs'));
+复制(path.join('apps', '_shared', 'npc-avatars.js'), path.join('apps', '_shared', 'npc-avatars.mjs'));
 复制(path.join('apps', '_shared', 'pages.js'), path.join('apps', '_shared', 'pages.mjs'));
 复制(path.join('apps', 'immersion', 'tokens.js'), path.join('apps', 'immersion', 'tokens.mjs'));
 复制(path.join('apps', 'immersion', 'styles.js'), path.join('apps', 'immersion', 'styles.mjs'));
@@ -418,7 +419,8 @@ ok('pagehide 后解绑 keydown 与 resize',
   (!模拟事件监听.resize || 模拟事件监听.resize.length === 0) &&
   (!模拟事件监听['mz-shell-close'] || 模拟事件监听['mz-shell-close'].length === 0) &&
   (!模拟事件监听['mz-theme-change'] || 模拟事件监听['mz-theme-change'].length === 0) &&
-  (!模拟事件监听['mz-mode-change'] || 模拟事件监听['mz-mode-change'].length === 0));
+  (!模拟事件监听['mz-mode-change'] || 模拟事件监听['mz-mode-change'].length === 0) &&
+  (!模拟事件监听['mz-npc-avatar-change'] || 模拟事件监听['mz-npc-avatar-change'].length === 0));
 
 /* ===== 沉浸模式专项冒烟 ===== */
 const 沉浸前事件计数 = {
@@ -1678,6 +1680,226 @@ ok('销毁沉浸模式后解绑全部消息事件',
 
   win.AudioContext = prevAC;
   try { win.localStorage.removeItem('dmk:audio'); } catch (e) {}
+}
+
+/* ==================== SQ-7 阶段 A：自定义角色（NPC）头像测试 ==================== */
+{
+  const npcMod = await import(pathToFileURL(path.join(TMP, 'apps', '_shared', 'npc-avatars.mjs')).href);
+  const helpersMod = await import(pathToFileURL(path.join(TMP, 'apps', 'immersion', 'helpers.mjs')).href);
+  const imModNpc = await import(pathToFileURL(path.join(TMP, 'apps', 'immersion', 'index.mjs')).href);
+
+  const origIDBNpc = win.indexedDB;
+  const origFetchNpc = win.fetch;
+  const origStatCharacters = stat.人物;
+  const origStatPresent = stat.在场;
+  const origQsaNpc = chatBox.querySelectorAll;
+
+  win.localStorage.removeItem('dmk:npcAvatars');
+  win.localStorage.setItem('dmk:mode', 'native');
+
+  // 1. 别名归一到同一 slug + 原创 NPC 支持 + 非法 URL 拒绝
+  const rAlias = npcMod.存自定义头像('莱欧斯·托登', 'https://example.com/laios-custom.webp', win);
+  const storedRaw = JSON.parse(win.localStorage.getItem('dmk:npcAvatars') || '{}');
+  ok('别名归一：莱欧斯·托登以 laios 为键存储，且莱欧斯 / 莱奥斯读到同一自定义 URL',
+    rAlias.ok && rAlias.key === 'laios' &&
+    storedRaw.laios === 'https://example.com/laios-custom.webp' &&
+    npcMod.读自定义头像('莱欧斯', win) === 'https://example.com/laios-custom.webp' &&
+    npcMod.读自定义头像('莱欧斯·托登', win) === 'https://example.com/laios-custom.webp' &&
+    npcMod.读自定义头像('莱奥斯', win) === 'https://example.com/laios-custom.webp',
+    { rAlias, storedRaw });
+
+  const rOrig = npcMod.存自定义头像('  原创酒馆老板  ', '/user/images/boss.png', win);
+  ok('原创 NPC 支持去首尾空白后的中文名作键',
+    rOrig.ok && rOrig.key === '原创酒馆老板' &&
+    npcMod.读自定义头像('原创酒馆老板', win) === '/user/images/boss.png' &&
+    npcMod.解析角色头像('原创酒馆老板', win).isCustom === true,
+    rOrig);
+
+  const badUrls = [
+    'javascript:alert(1)',
+    '//evil.example/a.png',
+    'file:///C:/a.png',
+    'data:image/svg+xml;base64,PHN2Zz4=',
+  ];
+  const badRes = badUrls.map((u) => npcMod.存自定义头像('森西', u, win));
+  ok('非法协议与 svg data URL 全部拒绝且不污染存储',
+    badRes.every((r) => !r.ok && r.reason === 'invalid-url') &&
+    npcMod.读自定义头像('森西', win) === '',
+    badRes);
+
+  const dataUrl = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+  const rData = npcMod.存自定义头像('玛露希尔', dataUrl, win);
+  const rHttp = npcMod.存自定义头像('齐尔查克', 'http://127.0.0.1:8080/ch.png', win);
+  ok('合法 https / http / 相对路径 / 位图 data:image 均放行', rData.ok && rHttp.ok, { rData, rHttp });
+
+  // 2. 楼层指纹随自定义头像版本号变化
+  const fp1 = helpersMod.计算楼层指纹(mes1, '');
+  npcMod.存自定义头像('森西', 'https://example.com/senshi-fp1.webp', win);
+  const fp2 = helpersMod.计算楼层指纹(mes1, '');
+  npcMod.恢复默认头像('森西', win);
+  const fp3 = helpersMod.计算楼层指纹(mes1, '');
+  ok('沉浸楼层指纹随自定义头像写入与恢复默认实时变化',
+    fp1 !== fp2 && fp2 !== fp3,
+    { fp1, fp2, fp3 });
+
+  // 3. 关系页弹窗编辑 + 底部微提示逐字一致 + 跳过 st-assets / 官方 IDB + 失败平滑回退
+  let idbOpenCount = 0;
+  let fetchCalls = [];
+  win.indexedDB = {
+    open: () => { idbOpenCount += 1; return {}; },
+  };
+  win.fetch = async (url) => { fetchCalls.push(String(url)); return { ok: false, status: 404 }; };
+
+  stat.人物 = {
+    森西: { 身份: '战士·厨师', 好感: 35, 关系: '同队', 同行: true },
+    原创酒馆老板: { 身份: '老板', 好感: 10, 关系: '熟人', 同行: false },
+  };
+  stat.在场 = {
+    森西: { 此刻状态: '看锅', 心声: '火候刚好' },
+  };
+
+  const shNpc = mod.挂载();
+  shNpc.开();
+  const shNpcRoot = doc.getElementById('dmk-root');
+  const relTab = 遍历(shNpcRoot, (n) => n.className === 'dmk-tab' && n.textContent === '关系', [])[0];
+  if (relTab) relTab.click();
+
+  const senshiAvaBtn = 遍历(shNpcRoot, (n) => n.tagName === 'BUTTON' && n.getAttribute && n.getAttribute('data-npc-name') === '森西', [])[0];
+  ok('关系页头像为可点击按钮并带 data-npc-key=senshi',
+    !!senshiAvaBtn && senshiAvaBtn.getAttribute('data-npc-key') === 'senshi' && senshiAvaBtn.getAttribute('data-custom') === '0');
+  if (senshiAvaBtn) senshiAvaBtn.click();
+
+  const avaModal = 遍历(shNpcRoot, (n) => String(n.className).includes('dmk-ava-scrim'), [])[0];
+  const avaNotice = avaModal ? 遍历(avaModal, (n) => n.className === 'dmk-ava-notice', [])[0] : null;
+  const expectNotice = '仅存于当前浏览器本地，作者无法查看且不知情；本卡不含原作官方头像，请自行确认所用图片的合规性。';
+  ok('关系页点击头像弹出编辑框且底部微提示逐字一致',
+    !!avaModal && !!avaNotice && avaNotice.textContent === expectNotice,
+    { notice: avaNotice && avaNotice.textContent });
+
+  const avaInput = avaModal ? 遍历(avaModal, (n) => n.className === 'dmk-ava-url', [])[0] : null;
+  const avaSave = avaModal ? 遍历(avaModal, (n) => String(n.className).includes('dmk-ava-save'), [])[0] : null;
+  if (avaInput && avaSave) {
+    avaInput.value = 'javascript:alert(1)';
+    avaSave.click();
+  }
+  ok('弹窗内输入非法 URL 被拦截且保留弹窗不写存储',
+    !!遍历(shNpcRoot, (n) => String(n.className).includes('dmk-ava-scrim'), [])[0] &&
+    npcMod.读自定义头像('森西', win) === '');
+
+  idbOpenCount = 0;
+  fetchCalls = [];
+  if (avaInput && avaSave) {
+    avaInput.value = 'https://example.com/senshi-custom.webp';
+    avaSave.click();
+  }
+  const senshiBtnAfterSave = 遍历(shNpcRoot, (n) => n.tagName === 'BUTTON' && n.getAttribute && n.getAttribute('data-npc-name') === '森西', [])[0];
+  const senshiCustomImg = senshiBtnAfterSave ? 遍历(senshiBtnAfterSave, (n) => n.tagName === 'IMG', [])[0] : null;
+  if (senshiCustomImg && typeof senshiCustomImg.onload === 'function') senshiCustomImg.onload();
+  await new Promise((r) => setTimeout(r, 20));
+  ok('关系页保存自定义头像后立即生效且完全跳过 st-assets 与官方 IndexedDB images 缓存',
+    !!senshiBtnAfterSave && senshiBtnAfterSave.getAttribute('data-custom') === '1' &&
+    !!senshiCustomImg && senshiCustomImg.src === 'https://example.com/senshi-custom.webp' &&
+    senshiCustomImg.referrerPolicy === 'no-referrer' &&
+    senshiCustomImg.getAttribute('data-avatar-source') === 'custom' &&
+    idbOpenCount === 0 &&
+    !fetchCalls.some((u) => u.includes('st-assets')),
+    { src: senshiCustomImg && senshiCustomImg.src, idbOpenCount, fetchCalls });
+
+  // 原作 NPC 自定义图 onerror 回退默认图 senshi.webp
+  if (senshiCustomImg && typeof senshiCustomImg.onerror === 'function') senshiCustomImg.onerror();
+  await new Promise((r) => setTimeout(r, 10));
+  const senshiFallbackImg = senshiBtnAfterSave ? 遍历(senshiBtnAfterSave, (n) => n.tagName === 'IMG', [])[0] : null;
+  ok('原作 NPC 自定义图加载失败时平滑回退官方默认头像 senshi.webp',
+    !!senshiFallbackImg && String(senshiFallbackImg.src).includes('senshi.webp') &&
+    senshiFallbackImg.getAttribute('data-avatar-source') === 'default',
+    { src: senshiFallbackImg && senshiFallbackImg.src });
+
+  // 原创 NPC 自定义图 onerror 回退首字占位「原」
+  const bossBtn = 遍历(shNpcRoot, (n) => n.tagName === 'BUTTON' && n.getAttribute && n.getAttribute('data-npc-name') === '原创酒馆老板', [])[0];
+  const bossImg = bossBtn ? 遍历(bossBtn, (n) => n.tagName === 'IMG', [])[0] : null;
+  if (bossImg && typeof bossImg.onerror === 'function') bossImg.onerror();
+  const bossMedia = bossBtn ? 遍历(bossBtn, (n) => n.className === 'dmk-ava-media', [])[0] : null;
+  ok('原创 NPC 自定义图加载失败时平滑回退首字占位并保留角标',
+    !!bossMedia && bossMedia.textContent === '原' &&
+    遍历(bossMedia, (n) => n.tagName === 'IMG', []).length === 0 &&
+    !!遍历(bossBtn, (n) => n.className === 'dmk-ava-badge', [])[0],
+    { mediaText: bossMedia && bossMedia.textContent });
+
+  // 点击恢复默认后清除键并恢复内置头像
+  const senshiBtnForReset = 遍历(shNpcRoot, (n) => n.tagName === 'BUTTON' && n.getAttribute && n.getAttribute('data-npc-name') === '森西', [])[0];
+  if (senshiBtnForReset) senshiBtnForReset.click();
+  const resetModal = 遍历(shNpcRoot, (n) => String(n.className).includes('dmk-ava-scrim'), [])[0];
+  const resetBtn = resetModal ? 遍历(resetModal, (n) => String(n.className).includes('dmk-ava-reset'), [])[0] : null;
+  if (resetBtn) resetBtn.click();
+  await new Promise((r) => setTimeout(r, 15));
+  const senshiAfterReset = 遍历(shNpcRoot, (n) => n.tagName === 'BUTTON' && n.getAttribute && n.getAttribute('data-npc-name') === '森西', [])[0];
+  const senshiAfterResetImg = senshiAfterReset ? 遍历(senshiAfterReset, (n) => n.tagName === 'IMG', [])[0] : null;
+  ok('弹窗点击「恢复默认」后清除该角色键并回退默认头像',
+    npcMod.读自定义头像('森西', win) === '' &&
+    !!senshiAfterReset && senshiAfterReset.getAttribute('data-custom') === '0' &&
+    !!senshiAfterResetImg && String(senshiAfterResetImg.src).includes('senshi.webp'));
+
+  // 4. 沉浸模式对白气泡自定义优先 + 事件实时重绘 + 跳过 st-assets/IDB + 销毁解绑
+  const mNpc = makeEl('div');
+  mNpc.className = 'mes';
+  mNpc.setAttribute('mesid', '9');
+  mNpc.setAttribute('is_user', 'false');
+  const mNpcText = makeEl('div');
+  mNpcText.className = 'mes_text';
+  mNpcText.appendChild(doc.createTextNode('森西：「先尝尝这锅汤。」'));
+  mNpc.appendChild(mNpcText);
+  mNpc.querySelector = (s) => (s === '.mes_text' ? mNpcText : null);
+  chatBox.querySelectorAll = () => [mNpc];
+
+  const imNpc = imModNpc.挂载沉浸();
+  imNpc.显示();
+  imNpc.切换页面('剧情');
+  const imNpcRoot = doc.getElementById('dmk-immersion');
+  const imNpcStream = 遍历(imNpcRoot, (n) => n.className === 'im-stream', [])[0];
+  idbOpenCount = 0;
+  fetchCalls = [];
+  npcMod.存自定义头像('森西', 'https://example.com/senshi-im.webp', win);
+  const imBubbleImg = 遍历(imNpcStream, (n) => n.tagName === 'IMG' && n.getAttribute && n.getAttribute('data-avatar-source') === 'custom', [])[0];
+  if (imBubbleImg && typeof imBubbleImg.onload === 'function') imBubbleImg.onload();
+  await new Promise((r) => setTimeout(r, 20));
+  ok('沉浸对白气泡监听 mz-npc-avatar-change 实时切换自定义头像且跳过 st-assets/IDB',
+    !!imBubbleImg && imBubbleImg.src === 'https://example.com/senshi-im.webp' &&
+    idbOpenCount === 0 && !fetchCalls.some((u) => u.includes('st-assets')),
+    { src: imBubbleImg && imBubbleImg.src, idbOpenCount, fetchCalls });
+
+  npcMod.恢复默认头像('森西', win);
+  await new Promise((r) => setTimeout(r, 15));
+  const imBubbleRestored = 遍历(imNpcStream, (n) => n.tagName === 'IMG' && n.getAttribute && n.getAttribute('data-avatar-source') === 'default', [])[0];
+  ok('恢复默认头像后沉浸对白气泡实时回退默认图',
+    !!imBubbleRestored && String(imBubbleRestored.src).includes('senshi.webp'),
+    { src: imBubbleRestored && imBubbleRestored.src });
+
+  // 5. 销毁解绑监听
+  imNpc.销毁();
+  shNpc.销毁();
+  ok('销毁原生外壳与沉浸模式后完整解绑 mz-npc-avatar-change 监听',
+    !模拟事件监听['mz-npc-avatar-change'] || 模拟事件监听['mz-npc-avatar-change'].length === 0,
+    { remain: (模拟事件监听['mz-npc-avatar-change'] || []).length });
+
+  // 6. 安全自检：npc-avatars.js 无 innerHTML，pages.js 弹窗仅用静态 SVG 关图标
+  const npcSrc = fs.readFileSync(path.join(TMP, 'apps', '_shared', 'npc-avatars.mjs'), 'utf8');
+  const pagesSrcNpc = fs.readFileSync(path.join(TMP, 'apps', '_shared', 'pages.mjs'), 'utf8');
+  const modalStart = pagesSrcNpc.indexOf('function 打开头像弹窗');
+  const modalEnd = pagesSrcNpc.indexOf('function 标头(', modalStart);
+  const modalBlock = pagesSrcNpc.slice(modalStart, modalEnd);
+  ok('npc-avatars.js 零 innerHTML，关系页头像弹窗不拼动态 innerHTML',
+    !npcSrc.includes('innerHTML') &&
+    modalStart > 0 && modalEnd > modalStart &&
+    (modalBlock.match(/innerHTML/g) || []).length === 1 &&
+    modalBlock.includes('ic.innerHTML = 关图标SVG;'));
+
+  win.localStorage.removeItem('dmk:npcAvatars');
+  win.localStorage.setItem('dmk:mode', 'native');
+  win.indexedDB = origIDBNpc;
+  win.fetch = origFetchNpc;
+  stat.人物 = origStatCharacters;
+  stat.在场 = origStatPresent;
+  chatBox.querySelectorAll = origQsaNpc;
 }
 
 console.log('[冒险面板外壳] 通过 ' + 通过 + ' 项，失败 ' + 失败.length + ' 项');

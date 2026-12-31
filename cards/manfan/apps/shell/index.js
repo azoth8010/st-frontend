@@ -20,6 +20,7 @@ import { 销毁快掷弹窗, 构建暗骰池预览块, 挂载宿主快捷入口,
 import { 主页表, 页面样式, 创建页面渲染器, 创建灯箱控制器 } from '../_shared/pages.js';
 import { 构建离线与更新块 } from '../_shared/asset-resilience.js';
 import { 获取音频引擎, 构建音频控制块, 设为音频活跃, 销毁音频, 更新音频场景 } from '../_shared/audio.js';
+import { NPC头像事件名 } from '../_shared/npc-avatars.js';
 
 const 根ID = 'dmk-root';
 const 胶囊ID = 'dmk-capsule';
@@ -387,6 +388,7 @@ export function 挂载() {
   const 页面渲染器 = 创建页面渲染器({
     win,
     容器: body,
+    根容器: root,
     状态,
     请求渲染: 渲染,
     切页: function (页名) {
@@ -511,6 +513,7 @@ export function 挂载() {
       try { 抽屉.setAttribute('tabindex', '-1'); 抽屉.focus(); } catch (e) { /* 忽略 */ }
     } else {
       灯箱.关灯箱();
+      页面渲染器.关头像弹窗();
       关设置();
       销毁快掷弹窗(doc);
       状态.滚 = body.scrollTop || 0;
@@ -522,8 +525,12 @@ export function 挂载() {
     const t = 读主题();
     if (t !== 状态.主题) 应用主题(t, false);
   };
+  const 同步NPC头像 = function () {
+    if (状态.开 && !已隐藏 && !已销毁 && 状态.页 === '关系') 渲染();
+  };
   try { win.addEventListener('mz-shell-close', 互斥关); } catch (e) { /* 忽略 */ }
   try { win.addEventListener('mz-theme-change', 同步主题); } catch (e) { /* 忽略 */ }
+  try { win.addEventListener(NPC头像事件名, 同步NPC头像); } catch (e) { /* 忽略 */ }
 
   scrim.addEventListener('click', function () {
     if (设置层) { 关设置(); return; }
@@ -533,6 +540,7 @@ export function 挂载() {
   const 键盘关处理 = function (e) {
     if (!已隐藏 && e.key === 'Escape' && 状态.开) {
       e.stopPropagation();
+      if (页面渲染器.头像弹窗已开()) { 页面渲染器.关头像弹窗(); return; }
       if (灯箱.已开()) { 灯箱.关灯箱(); return; }
       if (设置层) { 关设置(); return; }
       开合(false);
@@ -768,10 +776,12 @@ export function 挂载() {
       try { win.removeEventListener('mz-shell-close', 互斥关); } catch (e) { /* 忽略 */ }
       try { win.removeEventListener('mz-theme-change', 同步主题); } catch (e) { /* 忽略 */ }
       try { win.removeEventListener('mz-mode-change', 同步模式); } catch (e) { /* 忽略 */ }
+      try { win.removeEventListener(NPC头像事件名, 同步NPC头像); } catch (e) { /* 忽略 */ }
       try { doc.removeEventListener('keydown', 键盘关处理); } catch (e) { /* 忽略 */ }
       try { 自身窗.removeEventListener('pagehide', 卸载处理); } catch (e) { /* 忽略 */ }
       try { 自身窗.removeEventListener('unload', 卸载处理); } catch (e) { /* 忽略 */ }
       灯箱.关灯箱();
+      页面渲染器.关头像弹窗();
       关设置();
       销毁骰子();
       销毁音频(win);
