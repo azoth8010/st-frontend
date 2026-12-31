@@ -363,10 +363,11 @@ export function 渲染舆图页(doc, body, snap, uiState, rerender) {
   const grid = el(doc, 'div', 'cwx-map-grid');
   const wrap = el(doc, 'div', 'cwx-map-wrap');
   const tb = el(doc, 'div', 'cwx-map-toolbar');
-  tb.appendChild(el(doc, 'span', '', '十城舆图'));
+  tb.appendChild(el(doc, 'span', 'cwx-map-title', '十城舆图'));
   const zBtns = el(doc, 'div');
   zBtns.style.display = 'flex';
   zBtns.style.gap = '4px';
+  zBtns.style.flexWrap = 'wrap';
   zoomLevels.forEach((lv) => {
     const b = el(doc, 'button', 'cwx-tbtn', `${lv}%`);
     b.type = 'button';
@@ -406,6 +407,22 @@ export function 渲染舆图页(doc, body, snap, uiState, rerender) {
   });
   sc.appendChild(canvas);
   wrap.appendChild(sc);
+
+  // 十城快速点选条（方便移动端直点切换，不依赖小标点）
+  const pills = el(doc, 'div', 'cwx-city-pills');
+  十城数据.forEach((city) => {
+    const pBtn = el(
+      doc,
+      'button',
+      'cwx-city-pill' + (city.id === curCity ? ' is-cur' : '') + (city.id === selCity.id ? ' is-sel' : ''),
+      city.id === curCity ? `● ${city.id}` : city.id,
+    );
+    pBtn.type = 'button';
+    pBtn.setAttribute('data-city-pill', city.id);
+    pBtn.addEventListener('click', () => { 播放微音('tap'); uiState.selectedCity = city.id; rerender(); });
+    pills.appendChild(pBtn);
+  });
+  wrap.appendChild(pills);
   grid.appendChild(wrap);
 
   // 右侧城市详情
@@ -570,6 +587,7 @@ export function 渲染任务页(doc, body, snap, uiState, rerender) {
   const qf = el(doc, 'div');
   qf.style.display = 'flex';
   qf.style.gap = '4px';
+  qf.style.flexWrap = 'wrap';
   ['全部', '主线', '支线', '委托', '悬赏'].forEach((t) => {
     const b = el(doc, 'button', 'cwx-chip' + ((uiState.questFilter || '全部') === t ? ' is-on' : ''), t);
     b.type = 'button';

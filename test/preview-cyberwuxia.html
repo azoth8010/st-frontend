@@ -6,7 +6,7 @@
   <title>赛博武侠 · st-frontend v8 离线预览</title>
   <style>
     body{margin:0;padding:24px;background:#0e1419;color:#eef1ef;font:14px/1.7 "Microsoft YaHei","PingFang SC",sans-serif}
-    #send_textarea{width:min(680px,92vw);height:72px;background:#070a0d;color:#eef1ef;border:1px solid rgba(238,241,239,.25);padding:10px}
+    #send_textarea{box-sizing:border-box;width:100%;max-width:680px;height:72px;background:#070a0d;color:#eef1ef;border:1px solid rgba(238,241,239,.25);padding:10px}
   </style>
 </head>
 <body>
@@ -46,7 +46,7 @@
     };
     window.getLastMessageId = () => 0;
     window.getVariables = (opt) => (opt && opt.type === 'chat' ? {} : { stat_data: demoStat });
-    window.setVariables = () => {};
+    window.setVariables = (v) => { if (v && v.stat_data) Object.assign(demoStat, v.stat_data); };
     window.insertOrAssignVariables = () => {};
   </script>
   <script type="module" src="../dist/cyberwuxia.bundle.js"></script>

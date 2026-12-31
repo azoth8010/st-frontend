@@ -146,20 +146,19 @@ export function 挂载() {
     panel.style.top = panelPos.y + 'px';
   }
 
-  // 顶栏（兼桌面端拖拽手柄）
+  // 顶栏（兼桌面端拖拽手柄；移动端排成两行，零裁切零隐藏）
   const top = doc.createElement('div');
   top.className = 'cwx-top';
-  const topLeft = doc.createElement('div');
-  topLeft.className = 'cwx-top-left';
   const clockEl = doc.createElement('div');
   clockEl.className = 'cwx-clock';
+  const metaEl = doc.createElement('div');
+  metaEl.className = 'cwx-top-meta';
   const locEl = doc.createElement('div');
   locEl.className = 'cwx-loc';
   const envEl = doc.createElement('div');
   envEl.className = 'cwx-env';
-  topLeft.appendChild(clockEl);
-  topLeft.appendChild(locEl);
-  topLeft.appendChild(envEl);
+  metaEl.appendChild(locEl);
+  metaEl.appendChild(envEl);
 
   const topActs = doc.createElement('div');
   topActs.className = 'cwx-top-actions';
@@ -174,7 +173,8 @@ export function 挂载() {
   closeBtn.textContent = '×';
   topActs.appendChild(themeBtn);
   topActs.appendChild(closeBtn);
-  top.appendChild(topLeft);
+  top.appendChild(clockEl);
+  top.appendChild(metaEl);
   top.appendChild(topActs);
 
   // 导航栏
@@ -291,13 +291,15 @@ export function 挂载() {
     关();
   });
 
-  // 悬浮球拖拽（桌面与移动端均支持）
+  // 悬浮球拖拽（桌面与移动端均支持；统一由 click 触发开关避免 pointerup+click 双触发）
   let orbDragging = false;
   let orbMoved = false;
+  let justDragged = false;
   let orbStart = { x: 0, y: 0, lx: 0, ly: 0 };
   const onOrbDown = (e) => {
     orbDragging = true;
     orbMoved = false;
+    justDragged = false;
     const rect = typeof orb.getBoundingClientRect === 'function' ? orb.getBoundingClientRect() : { left: orbPos.x, top: orbPos.y };
     orbStart = { x: e.clientX || 0, y: e.clientY || 0, lx: rect.left, ly: rect.top };
     if (typeof orb.setPointerCapture === 'function' && e.pointerId != null) {
@@ -316,12 +318,19 @@ export function 挂载() {
   const onOrbUp = () => {
     if (!orbDragging) return;
     orbDragging = false;
-    if (!orbMoved) 切换();
+    if (orbMoved) justDragged = true;
+  };
+  const onOrbCancel = () => {
+    orbDragging = false;
   };
   orb.addEventListener('pointerdown', onOrbDown);
   orb.addEventListener('pointermove', onOrbMove);
   orb.addEventListener('pointerup', onOrbUp);
-  orb.addEventListener('click', () => { if (!orbMoved) 切换(); });
+  orb.addEventListener('pointercancel', onOrbCancel);
+  orb.addEventListener('click', () => {
+    if (justDragged) { justDragged = false; return; }
+    切换();
+  });
 
   // 面板顶栏拖拽（仅桌面端生效；移动端严格固定居中不可拖拽）
   let panelDragging = false;
@@ -384,7 +393,10 @@ export function 挂载() {
     });
   }
 
+  let destroyed = false;
   function 销毁() {
+    if (destroyed) return;
+    destroyed = true;
     stUnbinds.forEach((fn) => { try { fn(); } catch (_) {} });
     stUnbinds.length = 0;
     try { doc.removeEventListener('keydown', onKeyDown); } catch (_) {}
@@ -401,6 +413,7 @@ export function 挂载() {
   const selfWin = typeof window !== 'undefined' ? window : win;
   const onLeave = () => 销毁();
   try { selfWin.addEventListener('pagehide', onLeave, { once: true }); } catch (_) {}
+  try { selfWin.addEventListener('unload', onLeave, { once: true }); } catch (_) {}
 
   const api = {
     开,
