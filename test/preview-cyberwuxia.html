@@ -54,8 +54,21 @@
     <button class="pv-btn is-on" data-weather="酸雨" type="button">酸雨</button>
     <button class="pv-btn" data-weather="晴" type="button">晴天</button>
     <button class="pv-btn" data-theme-toggle type="button">素纸日间</button>
+    <button class="pv-btn" data-term-toggle type="button">开关江湖终端</button>
+    <select id="pv-city-sel" class="pv-btn" aria-label="切换城邦">
+      <option value="霓渊市">霓渊市</option>
+      <option value="铁锋城">铁锋城</option>
+      <option value="荒原镇">荒原镇</option>
+      <option value="锈钉城">锈钉城</option>
+      <option value="青鸾市">青鸾市</option>
+      <option value="碎星渡">碎星渡</option>
+      <option value="铬尖塔市">铬尖塔市</option>
+      <option value="霜剑关">霜剑关</option>
+      <option value="玄霄都">玄霄都</option>
+      <option value="虚核">虚核</option>
+    </select>
   </div>
-  <p class="pv-tip">已自动展开大面板（01～07 全部七页可自由切换）。点击右下「×」收起后仍可通过切角悬浮球「侠 / CWX」随时唤出；交战态下快捷条与赌命骰直接停靠在下方酒馆输入框上方。</p>
+  <p class="pv-tip">已自动展开大面板（01～07）。右下角配有独立双悬浮球：切角「侠 / CWX」开大面板，圆角「端」开潮流江湖终端（手机 342 / 平板 800×540）；交战态快捷条与赌命骰停靠在下方酒馆输入框上方。</p>
 
   <div class="pv-host">
     <form id="send_form" onsubmit="return false;">
@@ -170,6 +183,18 @@
       const next = root && root.getAttribute('data-theme') === 'paper' ? 'ink' : 'paper';
       api && api.设主题(next);
       themeBtn.textContent = next === 'paper' ? '暗墨夜间' : '素纸日间';
+    });
+
+    const termBtn = document.querySelector('[data-term-toggle]');
+    termBtn.addEventListener('click', () => {
+      const t = window.__CWX_TERMINAL__;
+      t && t.切换();
+    });
+
+    const citySel = document.getElementById('pv-city-sel');
+    citySel.addEventListener('change', () => {
+      demoStat.世界.所在城市 = citySel.value;
+      api && api.refresh();
     });
   </script>
 </body>

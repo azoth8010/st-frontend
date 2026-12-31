@@ -362,9 +362,126 @@ test('脱敏 JSON 备份剔除敏感键且保留 stat_data', () => {
   assert.equal(bk.stat_data.玩家.档案.姓名, '苏晚晴');
 });
 
-test('双层生命周期：CHAT_CHANGED 同步隐藏面板与战斗栏 + pagehide 销毁清理', () => {
+test('双悬浮球与江湖终端挂载：样式无全局 :root、含日间 --t-lime-fg 且无红斜线', () => {
+  const term = win.__CWX_TERMINAL__;
+  assert.ok(term && doc.getElementById('cwx-term-orb') && doc.getElementById('cwx-term-root'));
+  const tCss = head.querySelector('#cwx-term-style')?.textContent || '';
+  assert.ok(!/(?:^|\n)\s*:root\s*\{/.test(tCss), '终端样式严禁写全局 :root');
+  assert.ok(tCss.includes('--t-lime-fg:#4d6400'), '宣纸日间模式必须提供深橄榄可读酸柠色');
+  assert.ok(tCss.includes('.t-scroll > *{flex-shrink:0}'), '必须防卡片被 flex 挤压截断');
+  assert.ok(!tCss.includes('t-hero::after'), '必须删除红色斜线');
+  assert.ok(tCss.includes('env(safe-area-inset-bottom)'), '移动端底栏必须适配安全区');
+  term.开();
+  const rootTxt = allText(doc.getElementById('cwx-term-root'));
+  ['密讯', '百晓', '悬赏', '快报', '商店', '底层覆写', '设置'].forEach((lbl) => assert.ok(rootTxt.includes(lbl), '缺少应用：' + lbl));
+  term.切模式('wide');
+  assert.ok(doc.getElementById('cwx-term-root').classList.contains('is-wide'));
+  term.切模式('phone');
+  term.关();
+});
+
+test('商店三套常驻基表：10 城特色置顶且伪造通行证随治安态动态定价', () => {
+  const cities = ['霓渊市', '铁锋城', '荒原镇', '锈钉城', '青鸾市', '碎星渡', '铬尖塔市', '霜剑关', '玄霄都', '虚核'];
+  cities.forEach((city) => {
+    const d = mod.获取速递列表(city);
+    assert.equal(d.length, 10, `${city} 外卖数量应为 3+7`);
+    assert.ok(d.slice(0, 3).every((x) => x.isLocal && x.origin === city));
+    assert.ok(d.slice(3).every((x) => !x.isLocal));
+
+    const o = mod.获取网购列表(city, '常规');
+    assert.equal(o.length, 9, `${city} 网购数量应为 3+6`);
+    assert.ok(o.slice(0, 3).every((x) => x.isLocal));
+
+    const b = mod.获取据点挂牌(city, {});
+    assert.equal(b.length, 8, `${city} 据点挂牌应为 3+5`);
+    assert.ok(b.slice(0, 3).every((x) => x.isLocal));
+  });
+  const passPeace = mod.获取网购列表('霓渊市', '常规').find((x) => x.name === '伪造通行证');
+  const passLock = mod.获取网购列表('霓渊市', '戒严').find((x) => x.name === '伪造通行证');
+  assert.equal(passPeace.price, 200);
+  assert.equal(passLock.price, 3000);
+});
+
+test('商店原子结算、悬赏接单防重、人物速改与底层覆写乐观锁拦截', () => {
+  // 买外卖扣款 + 收货入包
+  const beforeCredit = statData.玩家.信用点;
+  const rBuy = mod.购买普通物品(win, { name: '辣味合成面', price: 18, cat: '餐饮', desc: '热汤' }, true);
+  assert.equal(rBuy.ok, true);
+  assert.equal(statData.玩家.信用点, beforeCredit - 18);
+  const rClaim = mod.收货入背包(win, { name: '辣味合成面', cat: '餐饮', desc: '热汤' });
+  assert.equal(rClaim.ok, true);
+  assert.equal(statData.玩家.背包.辣味合成面.数量, 1);
+
+  // 买据点 + 卖据点
+  statData.玩家.信用点 = 2000;
+  const rProp = mod.购置据点(win, { name: '双锁阁楼', city: '霓渊市', type: '公寓', tier: '简陋', price: 950, funcs: ['休息'], desc: '安全屋' });
+  assert.equal(rProp.ok, true);
+  assert.equal(statData.玩家.信用点, 1050);
+  const boughtKey = Object.keys(statData.据点).find((k) => statData.据点[k].名称 === '双锁阁楼');
+  assert.ok(boughtKey);
+  const rSell = mod.出售据点(win, boughtKey, 0.72);
+  assert.equal(rSell.ok, true);
+  assert.equal(statData.据点[boughtKey], undefined);
+  assert.ok(statData.玩家.信用点 > 1050);
+
+  // 悬赏接单与防重复
+  const b1 = { id: 'T1', title: '护送秘匣', city: '霓渊市', reward: 800, issuer: '灰鸦', desc: '保密' };
+  const rQ1 = mod.接单写入任务(win, b1);
+  assert.equal(rQ1.ok, true);
+  const rQ2 = mod.接单写入任务(win, b1);
+  assert.equal(rQ2.ok, false);
+
+  // 生成中禁写拦截
+  ctxObj.streamingProcessor = {};
+  const rGen = mod.安全更新最新楼层变量((sd) => { sd.玩家.信用点 = 999999; }, { win });
+  assert.equal(rGen.ok, false);
+  delete ctxObj.streamingProcessor;
+
+  // 乐观锁快照冲突拦截
+  const staleSnap = JSON.stringify(statData);
+  statData.玩家.信用点 += 1;
+  const rStale = mod.安全更新最新楼层变量((sd) => { sd.玩家.信用点 = 0; }, { win, expectedSnapshot: staleSnap });
+  assert.equal(rStale.ok, false);
+
+  // 底层覆写 5 条派生重算
+  const draft = JSON.parse(JSON.stringify(statData));
+  draft.玩家.属性 = { 力量: 200, 敏捷: 200, 内力: 200, 体质: 200, 精神: 200 };
+  const rRoot = mod.保存底层覆写(win, draft, JSON.stringify(statData));
+  assert.equal(rRoot.ok, true);
+  assert.equal(statData.玩家.派生.最大生命, 640);
+  assert.equal(statData.玩家.派生.战力值, 200);
+  assert.equal(statData.玩家.派生.境界, '初窥境');
+});
+
+try {
+  await (async () => {
+    const offRes = await mod.请求副API({ win, cfg: { apiMode: 'offline' }, systemPrompt: 'x', userPayload: {} });
+    assert.equal(offRes.ok, false);
+    assert.equal(offRes.offline, true);
+
+    const rescued = mod.抢救JSON('```json\n{"posts":[{"title":"好帖","body":"内容"},{"title":"被截断');
+    assert.ok(rescued && Array.isArray(rescued.items) && rescued.items[0].title === '好帖');
+
+    mod.写密钥(win, 'sk-topsecret-1234567890');
+    const cfgSaved = mod.写终端配置(win, { apiMode: 'custom', apiUrl: 'https://example.com/v1', apiKey: 'LEAK_CHECK' });
+    assert.equal(cfgSaved.apiKey, undefined);
+    assert.ok(!JSON.stringify(mod.读终端配置(win)).includes('LEAK_CHECK'));
+    assert.ok(!JSON.stringify(mod.生成脱敏备份对象()).includes('sk-topsecret-1234567890'));
+    assert.ok(mod.脱敏密钥显示('sk-topsecret-1234567890').includes('••••'));
+    mod.写密钥(win, '');
+  })();
+  pass += 1;
+  console.log('  ✓ 副 API 离线降级、截断 JSON 抢救与 Key 独立槽脱敏隔离');
+} catch (e) {
+  fail += 1;
+  console.error('  ✗ 副 API 离线降级、截断 JSON 抢救与 Key 独立槽脱敏隔离 -> ' + (e?.message || e));
+}
+
+test('双层生命周期：CHAT_CHANGED 同步隐藏面板、战斗栏与终端 + pagehide 销毁清理', () => {
   const root = doc.getElementById('cwx-root');
   const dock = doc.getElementById('cwx-combat-dock');
+  const termOrb = doc.getElementById('cwx-term-orb');
+  const termRoot = doc.getElementById('cwx-term-root');
   statData.战斗.交战中 = true;
   api.refresh();
   assert.equal(dock.getAttribute('data-combat'), '1');
@@ -372,14 +489,22 @@ test('双层生命周期：CHAT_CHANGED 同步隐藏面板与战斗栏 + pagehid
   (stEvents.chat_changed || []).slice().forEach((fn) => fn());
   assert.equal(root.style.display, 'none');
   assert.equal(dock.getAttribute('data-combat'), '0');
+  assert.equal(termOrb.style.display, 'none');
+  assert.equal(termRoot.style.display, 'none');
   ctxObj.characterId = 0;
   (stEvents.chat_changed || []).slice().forEach((fn) => fn());
   assert.equal(root.style.display, '');
   assert.equal(dock.getAttribute('data-combat'), '1');
+  assert.equal(termOrb.style.display, '');
+  assert.equal(termRoot.style.display, '');
   api.销毁();
   assert.equal(doc.getElementById('cwx-root'), null);
   assert.equal(doc.getElementById('cwx-combat-dock'), null);
+  assert.equal(doc.getElementById('cwx-term-orb'), null);
+  assert.equal(doc.getElementById('cwx-term-root'), null);
+  assert.equal(head.querySelector('#cwx-term-style'), null);
   assert.equal(win.__CWX_SHELL__, undefined);
+  assert.equal(win.__CWX_TERMINAL__, undefined);
 });
 
 test('dist/cyberwuxia.bundle.js 与 dist/manifest.json 完整且无内联 Base64 图像', () => {

@@ -319,3 +319,122 @@ export function 构建战斗快捷指令(snap) {
     },
   ];
 }
+
+export function 正在生成中(win = 宿主窗()) {
+  try {
+    const st = win && win.SillyTavern;
+    const ctx = st && typeof st.getContext === 'function' ? st.getContext() : null;
+    if (ctx && ctx.streamingProcessor) return true;
+  } catch (_) {}
+  try { if (win && win.is_send_press) return true; } catch (_) {}
+  try { if (win && win.builtin && typeof win.builtin.duringGenerating === 'function' && win.builtin.duringGenerating()) return true; } catch (_) {}
+  return false;
+}
+
+export function 读聊天作用域键(win = 宿主窗()) {
+  const charKey = 读当前角色键(win) || 'default-char';
+  let chatId = 'default';
+  try {
+    const st = win && win.SillyTavern;
+    const ctx = st && typeof st.getContext === 'function' ? st.getContext() : null;
+    const rawId = ctx && (typeof ctx.getCurrentChatId === 'function' ? ctx.getCurrentChatId() : ctx.chatId);
+    if (rawId !== undefined && rawId !== null && String(rawId).trim() !== '') {
+      chatId = String(rawId).trim().slice(0, 180);
+    }
+  } catch (_) {}
+  return `${charKey}::${chatId}`;
+}
+
+export function 重算派生数据(sd) {
+  if (!sd || typeof sd !== 'object') return sd;
+  if (!sd.玩家 || typeof sd.玩家 !== 'object') sd.玩家 = {};
+  const attr = sd.玩家.属性 && typeof sd.玩家.属性 === 'object' ? sd.玩家.属性 : {};
+  const num = (v, fb = 60) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(0, Math.min(9999, Math.round(n))) : fb;
+  };
+  const str = num(attr.力量);
+  const agi = num(attr.敏捷);
+  const qi = num(attr.内力);
+  const con = num(attr.体质);
+  const spi = num(attr.精神);
+  const avg = Math.max(0, Math.min(9999, Math.round((str + agi + qi + con + spi) / 5)));
+  const realm = 计算境界信息(avg).name;
+  sd.玩家.派生 = Object.assign({}, sd.玩家.派生 || {}, {
+    最大生命: 40 + con * 3,
+    最大内力: 40 + qi * 3,
+    最大精神: 40 + spi * 3,
+    最大体力: 40 + str * 3,
+    战力值: avg,
+    境界: realm,
+  });
+  return sd;
+}
+
+export function 安全更新最新楼层变量(mutateFn, options = {}) {
+  const win = options.win || 宿主窗();
+  if (正在生成中(win)) {
+    return { ok: false, error: '主线正在生成回复，请稍后再保存' };
+  }
+  const raw = 读原生变量();
+  let current = raw && typeof raw === 'object' ? JSON.parse(JSON.stringify(raw)) : 读快照();
+  if (options.expectedSnapshot !== undefined && options.expectedSnapshot !== null) {
+    if (typeof options.expectedSnapshot === 'function') {
+      if (!options.expectedSnapshot(current)) {
+        return { ok: false, error: '楼层数据刚发生变化，请刷新后再试' };
+      }
+    } else if (typeof options.expectedSnapshot === 'string') {
+      if (JSON.stringify(current) !== options.expectedSnapshot) {
+        return { ok: false, error: '楼层数据刚发生变化，请刷新后再试' };
+      }
+    }
+  }
+  try {
+    const res = mutateFn(current);
+    if (res && typeof res === 'object' && res.__abort) {
+      return { ok: false, error: String(res.error || '操作已取消') };
+    }
+    if (res && typeof res === 'object' && !res.__abort) {
+      current = res;
+    }
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e || '更新失败') };
+  }
+  重算派生数据(current);
+  const ok = 写入最新楼层存档(current);
+  if (!ok) {
+    return { ok: false, error: '当前环境不可写回楼层变量（请在酒馆对话内操作）' };
+  }
+  try { win.__CWX_SHELL__ && typeof win.__CWX_SHELL__.refresh === 'function' && win.__CWX_SHELL__.refresh(); } catch (_) {}
+  try { win.__CWX_TERMINAL__ && typeof win.__CWX_TERMINAL__.refresh === 'function' && win.__CWX_TERMINAL__.refresh(); } catch (_) {}
+  return { ok: true, stat: current };
+}
+
+export function 读近期正文上下文(win = 宿主窗(), maxMsgs = 8) {
+  try {
+    const st = win && win.SillyTavern;
+    const ctx = st && typeof st.getContext === 'function' ? st.getContext() : null;
+    const chat = ctx && Array.isArray(ctx.chat) ? ctx.chat : [];
+    if (!chat.length) return '';
+    const slice = chat.slice(-Math.max(1, Math.min(20, maxMsgs)));
+    const lines = [];
+    for (const m of slice) {
+      if (!m || m.is_system) continue;
+      let txt = String(m.mes || '');
+      txt = txt
+        .replace(/<UpdateVariable[\s\S]*?<\/UpdateVariable>/gi, '')
+        .replace(/<thinking[\s\S]*?<\/thinking>/gi, '')
+        .replace(/<thought[\s\S]*?<\/thought>/gi, '')
+        .replace(/<StatusPlaceHolderImpl\s*\/?>/gi, '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!txt) continue;
+      const role = m.is_user ? '玩家' : String(m.name || '叙事');
+      lines.push(`${role}：${txt.slice(0, 320)}`);
+    }
+    return lines.join('\n').slice(-1800);
+  } catch (_) {
+    return '';
+  }
+}

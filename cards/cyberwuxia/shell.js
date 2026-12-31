@@ -29,6 +29,7 @@ import {
 import { 挂载暗骰, 销毁暗骰, 获取或锁定本轮骰, 解释骰值 } from './dice.js';
 import { 播放微音 } from './audio.js';
 import { 释放所有图片对象URL } from './assets.js';
+import { 挂载江湖终端 } from './terminal/window.js';
 
 const ROOT_ID = 'cwx-root';
 const DOCK_ID = 'cwx-combat-dock';
@@ -232,6 +233,20 @@ export function 挂载() {
   root.appendChild(orb);
   root.appendChild(panel);
   doc.body.appendChild(root);
+
+  let termApi = null;
+  const 置顶主面板 = () => {
+    if (root.style) root.style.zIndex = '2147483643';
+    if (termApi && typeof termApi.降级层叠 === 'function') termApi.降级层叠();
+  };
+  panel.addEventListener('pointerdown', 置顶主面板);
+
+  termApi = 挂载江湖终端({
+    theme,
+    onFocus: (who) => {
+      if (who === 'terminal' && root.style) root.style.zIndex = '2147483640';
+    },
+  });
 
   // 独立挂载在输入框正上方的战斗快捷条 + 紧凑赌命骰弹窗
   const dock = doc.createElement('div');
@@ -503,6 +518,7 @@ export function 挂载() {
     theme = nextTheme === 'paper' ? 'paper' : 'ink';
     root.setAttribute('data-theme', theme);
     themeBtn.textContent = theme === 'ink' ? '素纸' : '暗墨';
+    if (termApi && typeof termApi.设主题 === 'function') termApi.设主题(theme);
     try { (win.localStorage || localStorage).setItem(LS_THEME, theme); } catch (_) {}
     try {
       win.dispatchEvent(new (win.CustomEvent || CustomEvent)('mz-theme-change', { detail: { theme: theme === 'paper' ? 'light' : 'dark' } }));
@@ -512,6 +528,7 @@ export function 挂载() {
   function 开() {
     open = true;
     panel.classList.add('is-open');
+    置顶主面板();
     播放微音('open');
     渲染内容();
   }
@@ -641,6 +658,7 @@ export function 挂载() {
         更新顶栏(snap);
         if (open) 渲染内容();
       }
+      if (termApi && typeof termApi.响应切卡 === 'function') termApi.响应切卡(isMineCard);
     });
     [evs.MESSAGE_RECEIVED, evs.MESSAGE_EDITED, evs.MESSAGE_DELETED, evs.GENERATION_ENDED].forEach((ev) => {
       bind(ev, () => {
@@ -648,6 +666,7 @@ export function 挂载() {
         const snap = 读快照();
         更新顶栏(snap);
         if (open) 渲染内容();
+        if (termApi && typeof termApi.refresh === 'function') termApi.refresh();
       });
     });
   }
@@ -662,6 +681,7 @@ export function 挂载() {
     try { win.removeEventListener('pointermove', onWinMove); } catch (_) {}
     try { win.removeEventListener('pointerup', onWinUp); } catch (_) {}
     try { win.removeEventListener('resize', onResize); } catch (_) {}
+    if (termApi && typeof termApi.销毁 === 'function') termApi.销毁();
     销毁暗骰();
     释放所有图片对象URL();
     移除样式(doc);
