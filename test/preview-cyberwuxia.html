@@ -3,52 +3,174 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>赛博武侠 · st-frontend v8 离线预览</title>
+  <title>赛博武侠 · st-frontend v9 全 7 页交互预览</title>
   <style>
-    body{margin:0;padding:24px;background:#0e1419;color:#eef1ef;font:14px/1.7 "Microsoft YaHei","PingFang SC",sans-serif}
-    #send_textarea{box-sizing:border-box;width:100%;max-width:680px;height:72px;background:#070a0d;color:#eef1ef;border:1px solid rgba(238,241,239,.25);padding:10px}
+    *,*::before,*::after{box-sizing:border-box}
+    body{
+      margin:0;padding:16px 16px 24px;min-height:100vh;
+      background:#050608;color:#f3f4f1;
+      font:13px/1.55 "Noto Sans SC","HarmonyOS Sans SC","MiSans","PingFang SC","DengXian","Microsoft YaHei",sans-serif;
+      display:flex;flex-direction:column;gap:12px;
+      text-shadow:none !important;
+    }
+    .pv-bar{
+      display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;
+      padding:8px 12px;background:#0d1014;border:1px solid rgba(243,244,241,.18);
+      font-size:12px;color:#aeb8c0;position:relative;z-index:10;
+    }
+    .pv-bar b{color:#d4ff00;font-weight:600;letter-spacing:.05em;margin-right:auto}
+    .pv-btn{
+      appearance:none;cursor:pointer;padding:4px 10px;min-height:28px;
+      border:1px solid rgba(243,244,241,.28);background:transparent;color:#f3f4f1;
+      font:400 12px/1 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+    }
+    .pv-btn:hover{border-color:#d4ff00;color:#d4ff00}
+    .pv-btn.is-on{background:#d4ff00;border-color:#d4ff00;color:#07080a;font-weight:600}
+    .pv-tip{font-size:12px;color:#8b97a2;margin:0}
+    .pv-host{margin-top:auto;padding-top:12px;width:min(940px,100%);align-self:center}
+    #send_form{display:flex;flex-direction:column;gap:6px}
+    #send_form label{font-size:12px;color:#8b97a2}
+    #send_textarea{
+      width:100%;min-height:72px;padding:10px 12px;
+      background:#0d1014;color:#f3f4f1;
+      border:1px solid rgba(243,244,241,.24);
+      font:400 13px/1.5 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+      resize:vertical;
+    }
+    @media (max-width:640px){
+      body{padding:8px 8px 16px}
+      .pv-host{width:100%}
+    }
   </style>
 </head>
 <body>
-  <h2>《赛博武侠》st-frontend v8 预览宿主</h2>
-  <p>点击右侧悬浮徽章球「侠 / CWX」展开大面板。桌面端顶栏可拖面板，移动端固定居中仅球可拖。</p>
-  <textarea id="send_textarea" placeholder="酒馆输入框模拟（舆图一键前往将写入此处）"></textarea>
+  <div class="pv-bar">
+    <b>CWX V9 // 7 页实时交互预览</b>
+    <button class="pv-btn is-on" data-g="女" type="button">女侠客（默认）</button>
+    <button class="pv-btn" data-g="男" type="button">男侠客</button>
+    <button class="pv-btn" data-combat-toggle type="button">切至交战态</button>
+    <button class="pv-btn is-on" data-build="cyber" type="button">义体流</button>
+    <button class="pv-btn" data-build="pure" type="button">纯武流</button>
+    <button class="pv-btn is-on" data-weather="酸雨" type="button">酸雨</button>
+    <button class="pv-btn" data-weather="晴" type="button">晴天</button>
+    <button class="pv-btn" data-theme-toggle type="button">素纸日间</button>
+  </div>
+  <p class="pv-tip">已自动展开大面板（01～07 全部七页可自由切换）。点击右下「×」收起后仍可通过切角悬浮球「侠 / CWX」随时唤出；交战态下快捷条与赌命骰直接停靠在下方酒馆输入框上方。</p>
+
+  <div class="pv-host">
+    <form id="send_form" onsubmit="return false;">
+      <label for="send_textarea">酒馆输入框模拟（快捷战术指令、赌命骰结果与舆图前往均写入此处，不自动发送）</label>
+      <textarea id="send_textarea" placeholder="等待战术指令、赌命骰或舆图前往指令…"></textarea>
+    </form>
+  </div>
+
   <script>
     const demoStat = {
       世界: { 日期: '2187-07-02', 时段: '黄昏', 时间: '18:30', 天气: '酸雨', 所在城市: '霓渊市', 当前区域: '下城九号街角', 治安态: '黑市活跃' },
       玩家: {
-        档案: { 姓名: '林青崖', 性别: '男', 出身: '街头义体客', 所属势力: '散人', 称号: '夜雨孤刃' },
+        档案: { 姓名: '无名行客', 性别: '女', 出身: '街头义体客', 所属势力: '散人', 称号: '夜雨孤刃' },
         属性: { 力量: 165, 敏捷: 185, 内力: 155, 体质: 165, 精神: 175 },
         派生: { 战力值: 169, 境界: '初窥境', 最大生命: 535, 最大内力: 505, 最大精神: 565, 最大体力: 535 },
         状态: { 生命: 460, 内力: 420, 精神: 510, 体力: 480, 义体负荷: 55, 异常状态: ['神经噪点'] },
-        功法: { sk_1: { 名称: '断流十三式', 流派: '武道', 阶位: '初阶', 熟练度: 42, 简介: '断流剑宗纯武剑诀' }, sk_2: { 名称: '数据之眼', 流派: '科技', 阶位: '初阶', 熟练度: 30, 简介: '义体辅助分析破绽' } },
+        功法: {
+          sk_1: { 名称: '断流十三式', 流派: '武道', 阶位: '初阶', 熟练度: 42, 简介: '断流剑宗纯武剑诀，重剑意与连贯起手' },
+          sk_2: { 名称: '高频斩击算法', 流派: '科技', 阶位: '初阶', 熟练度: 30, 简介: '借助义体神经脉冲校准出刀路径' },
+        },
         义体: { 神经: null, 躯干: null, 四肢: '液压强化义臂（民用）', 感官: '二手光学义眼（基础）' },
-        装备: { 武器: '高频震动刃（精良）', 防具: '防弹织物风衣（精良）', 饰品: '低频信号干扰器（精良）' },
-        背包: { 止血散: { 类型: '药品', 数量: 2, 描述: '外伤急救药粉' }, 散热冷却剂: { 类型: '维护', 数量: 1, 描述: '降低义体负荷 25 点' } },
+        装备: { 武器: '高频震动刃（精良）', 防具: '防弹织物风衣（精良）', 饰品: '低频干扰器（精良）' },
+        背包: {
+          止血散: { 类型: '药品', 数量: 2, 描述: '外伤急救药粉' },
+          散热冷却剂: { 类型: '维护', 数量: 1, 描述: '降低义体负荷 25 点' },
+          回气丸: { 类型: '药品', 数量: 1, 描述: '温和回补内力的常备丹丸' },
+        },
         信用点: 1850, 江湖声望: 35,
       },
-      战斗: { 交战中: true, 敌方简报: '两名锈骨帮义体打手', 环境修正: '酸雨湿滑，雷系增伤' },
+      战斗: { 交战中: false, 敌方简报: '锈骨帮堂主（初窥境/360）', 环境修正: '酸雨湿滑，未屏蔽义体受压制' },
       在场: ['沈焰'],
       人物: {
         沈焰: { 性别: '女', 阵营: '焰心宗', 战力值: 580, 境界: '贯通境', 所在城市: '霓渊市', 关系: '偶遇', 好感度: 28, 性欲值: 0, 性器官状态: '常规', 置顶: true, 近期记忆: '九号街茶寮同行避雨' },
+        陆沉舟: { 性别: '男', 阵营: '断流剑宗', 战力值: 640, 境界: '贯通境', 所在城市: '铁锋城', 关系: '萍水相逢', 好感度: 12, 性欲值: 0, 性器官状态: '常规', 置顶: false, 近期记忆: '曾在外门试剑台指点过剑势' },
       },
-      势力关系: { 天工集团: { 声望: -20, 立场: '戒备', 职务: '' }, 焰心宗: { 声望: 35, 立场: '友善', 职务: '外客' } },
-      任务: { q1: { 名称: '九号街黑箱芯片', 类型: '主线', 状态: '进行中', 来源: '沈焰', 报酬: '1,200 信用点', 进度: '待前往下城接头' } },
+      势力关系: {
+        天工集团: { 声望: -25, 立场: '戒备', 职务: '' },
+        焰心宗: { 声望: 35, 立场: '友善', 职务: '外客' },
+        断流剑宗: { 声望: 15, 立场: '中立', 职务: '' },
+      },
+      任务: {
+        q1: { 名称: '九号街黑箱芯片', 类型: '主线', 状态: '进行中', 来源: '沈焰', 报酬: '1,200 信用点', 进度: '待前往下城接头' },
+        q2: { 名称: '清除锈骨帮外围暗哨', 类型: '悬赏', 状态: '可接取', 来源: '黑市布告', 报酬: '650 信用点', 进度: '锁定旧码头仓库' },
+      },
       据点: {
         b1: { 名称: '九号街地下工坊', 城市: '霓渊市', 类型: '工坊', 规模: '普通', 功能: ['休息', '锻造'], 状态: '正常', 简介: '配电箱后的改装间。' },
         b2: { 名称: '三河临水商号', 城市: '碎星渡', 类型: '商号', 规模: '精良', 功能: ['休息', '修炼', '收入'], 状态: '正常', 简介: '中立河港临水铺面。' },
       },
       世界演进: {
         暗流阶段: 1,
-        动态事件: { 荒原变异潮: '潜伏', 天工秘研: '发酵', 影杀契约: '潜伏', 古武遗迹: '潜伏', 锈钉城暴动: '爆发' },
+        动态事件: { 荒原变异潮: '潜伏', 天工秘研: '发酵', 影杀契约: '潜伏', 古武遗迹: '已干预', 锈钉城暴动: '爆发' },
         节点: { n1: '霓渊夜遇：拿到黑箱线索' },
       },
     };
+    const chatVars = {};
     window.getLastMessageId = () => 0;
-    window.getVariables = (opt) => (opt && opt.type === 'chat' ? {} : { stat_data: demoStat });
+    window.getVariables = (opt) => (opt && opt.type === 'chat' ? { ...chatVars } : { stat_data: demoStat });
     window.setVariables = (v) => { if (v && v.stat_data) Object.assign(demoStat, v.stat_data); };
-    window.insertOrAssignVariables = () => {};
+    window.insertOrAssignVariables = (p) => { Object.assign(chatVars, p); };
+    window.SillyTavern = { getContext: () => ({ chatId: 'preview-v9', chat: [{ is_user: true, mes: 'start' }], characterId: 0, characters: [{ avatar: 'cyberwuxia.png' }] }) };
   </script>
-  <script type="module" src="../dist/cyberwuxia.bundle.js"></script>
+  <script type="module">
+    import '../dist/cyberwuxia.bundle.js';
+    const api = window.__CWX_SHELL__;
+    if (api) api.开();
+
+    document.querySelectorAll('[data-g]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-g]').forEach((b) => b.classList.remove('is-on'));
+        btn.classList.add('is-on');
+        demoStat.玩家.档案.性别 = btn.dataset.g;
+        api && api.refresh();
+      });
+    });
+
+    const combatBtn = document.querySelector('[data-combat-toggle]');
+    combatBtn.addEventListener('click', () => {
+      demoStat.战斗.交战中 = !demoStat.战斗.交战中;
+      combatBtn.classList.toggle('is-on', demoStat.战斗.交战中);
+      combatBtn.textContent = demoStat.战斗.交战中 ? '切回日常态' : '切至交战态';
+      api && api.refresh();
+    });
+
+    document.querySelectorAll('[data-build]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-build]').forEach((b) => b.classList.remove('is-on'));
+        btn.classList.add('is-on');
+        if (btn.dataset.build === 'pure') {
+          demoStat.玩家.义体 = { 神经: null, 躯干: null, 四肢: null, 感官: null };
+          demoStat.玩家.状态.义体负荷 = 0;
+        } else {
+          demoStat.玩家.义体 = { 神经: null, 躯干: null, 四肢: '液压强化义臂（民用）', 感官: '二手光学义眼（基础）' };
+          demoStat.玩家.状态.义体负荷 = 55;
+        }
+        api && api.refresh();
+      });
+    });
+
+    document.querySelectorAll('[data-weather]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-weather]').forEach((b) => b.classList.remove('is-on'));
+        btn.classList.add('is-on');
+        demoStat.世界.天气 = btn.dataset.weather;
+        demoStat.战斗.环境修正 = btn.dataset.weather === '酸雨' ? '酸雨湿滑，未屏蔽义体受压制' : '视野清晰，地形平稳';
+        api && api.refresh();
+      });
+    });
+
+    const themeBtn = document.querySelector('[data-theme-toggle]');
+    themeBtn.addEventListener('click', () => {
+      const root = document.getElementById('cwx-root');
+      const next = root && root.getAttribute('data-theme') === 'paper' ? 'ink' : 'paper';
+      api && api.设主题(next);
+      themeBtn.textContent = next === 'paper' ? '暗墨夜间' : '素纸日间';
+    });
+  </script>
 </body>
 </html>

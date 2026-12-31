@@ -13,10 +13,10 @@
     },
     "cyberwuxia": {
       "file": "dist/cyberwuxia.bundle.js",
-      "version": "0.1.1",
-      "bytes": 76035,
-      "sha256": "3f5a16f91e71cd33133054be6cb848af9b41bcbb4e3d4b0eb9e31efd44d41961",
-      "builtAt": 1798698829243
+      "version": "0.2.0",
+      "bytes": 92461,
+      "sha256": "c400fa324330e7573e746d49d2eae73946e51a979589d0e08164f4455945a919",
+      "builtAt": 1798706776950
     }
   }
 }

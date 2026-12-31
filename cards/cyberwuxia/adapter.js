@@ -76,7 +76,7 @@ export function 默认状态() {
       治安态: '黑市活跃',
     },
     玩家: {
-      档案: { 姓名: '未建档', 性别: '男', 出身: '江湖散人', 所属势力: '散人', 称号: '' },
+      档案: { 姓名: '未建档', 性别: '女', 出身: '江湖散人', 所属势力: '散人', 称号: '' },
       属性: { 力量: 60, 敏捷: 60, 内力: 60, 体质: 60, 精神: 60 },
       派生: { 战力值: 60, 境界: '凡躯境', 最大生命: 220, 最大内力: 220, 最大精神: 220, 最大体力: 220 },
       状态: { 生命: 220, 内力: 220, 精神: 220, 体力: 220, 义体负荷: 0, 异常状态: [] },
@@ -259,5 +259,63 @@ export function 填入酒馆输入框(text) {
 
 export function 是女性角色(gender) {
   const g = String(gender || '').trim().toLowerCase();
-  return g === '女' || g.includes('女') || g === 'female' || g === 'f';
+  if (g === '男' || g.includes('男') || g === 'male' || g === 'm') return false;
+  return true;
+}
+
+export function 已装义体(snap) {
+  const cy = snap?.玩家?.义体;
+  if (!cy || typeof cy !== 'object') return false;
+  return ['神经', '躯干', '四肢', '感官'].some((slot) => {
+    const v = String(cy[slot] ?? '').trim();
+    if (!v || v === '无' || v === 'null' || v === 'undefined' || v.startsWith('空槽') || v === '未植入') {
+      return false;
+    }
+    return true;
+  });
+}
+
+const 恶劣天气关键词 = ['酸雨', '暴雨', '雷暴', '雾霾', '沙暴', '大雾', '暴雪'];
+
+export function 构建战斗快捷指令(snap) {
+  const hasCyber = 已装义体(snap);
+  const load = Number(snap?.玩家?.状态?.义体负荷 || 0);
+  const weather = String(snap?.世界?.天气 || '').trim();
+  const isHarsh = 恶劣天气关键词.some((k) => weather.includes(k));
+  return [
+    hasCyber
+      ? {
+          id: 'burst',
+          label: '⚡ 超频',
+          text: '[战术·义体超频] 强行超频义体拉高出力，换取本轮临时战力 +35%（义体负荷飙升，承担过载风险）。',
+        }
+      : {
+          id: 'burst',
+          label: '⚡ 凝意',
+          text: '[战术·蓄势凝意] 运转内劲/体力蓄势凝意，消耗双倍内力或体力打出穿透重击（免疫过载与 EMP）。',
+        },
+    {
+      id: 'counter',
+      label: '⚔ 破招',
+      text: '[战术·寻隙破招] 紧盯敌方上轮暴露的起手征兆与破绽切入拆招。',
+    },
+    (hasCyber || load > 0)
+      ? {
+          id: 'recover',
+          label: '🧪 维护',
+          text: '[战术·散热维护] 借掩体为义体紧急降温/注入冷却剂，或调息止血稳住状态。',
+        }
+      : {
+          id: 'recover',
+          label: '🧪 调息',
+          text: '[战术·调息稳势] 借掩体调息回气、包扎止血，稳住伤势与阵脚。',
+        },
+    {
+      id: 'escape',
+      label: '💨 脱战',
+      text: isHarsh
+        ? `[战术·借势脱战] 借当前地形与${weather}掩护寻机抽身撤离。`
+        : '[战术·借势脱战] 借当前地形与周遭掩护寻机抽身撤离。',
+    },
+  ];
 }

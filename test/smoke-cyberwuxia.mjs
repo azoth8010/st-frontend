@@ -1,4 +1,4 @@
-// 赛博武侠 st-frontend v8 离线冒烟测试（零外部依赖）
+// 赛博武侠 st-frontend v9 离线冒烟测试（零外部依赖）
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -13,8 +13,11 @@ function test(name, fn) {
   catch (e) { fail += 1; console.error('  ✗ ' + name + ' -> ' + (e?.message || e)); }
 }
 
-// 轻量 DOM 桩
+// 轻量 DOM 桩（严格校验标签名，拦截非法 createElement 调用）
 function makeEl(tag = 'div') {
+  if (!/^[a-z][a-z0-9-]*$/i.test(String(tag))) {
+    throw new Error(`InvalidCharacterError: invalid tag name "${tag}"`);
+  }
   const n = {
     tagName: String(tag).toUpperCase(), id: '', _cls: '', type: '', value: '', title: '', src: '', alt: '', loading: '',
     disabled: false, style: {}, children: [], parentNode: null, _attrs: {}, _h: {}, _text: '',
@@ -28,6 +31,13 @@ function makeEl(tag = 'div') {
     getAttribute(k) { return this._attrs[k]; },
     removeAttribute(k) { delete this._attrs[k]; },
     appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    insertBefore(c, ref) {
+      c.parentNode = this;
+      const idx = this.children.indexOf(ref);
+      if (idx >= 0) this.children.splice(idx, 0, c);
+      else this.children.push(c);
+      return c;
+    },
     removeChild(c) { this.children = this.children.filter((x) => x !== c); return c; },
     addEventListener(t, fn) { (this._h[t] = this._h[t] || []).push(fn); },
     removeEventListener(t, fn) { if (this._h[t]) this._h[t] = this._h[t].filter((f) => f !== fn); },
@@ -79,9 +89,12 @@ function allText(n) {
 
 const head = makeEl('head');
 const body = makeEl('body');
+const sendForm = makeEl('form');
+sendForm.id = 'send_form';
 const inputBox = makeEl('textarea');
 inputBox.id = 'send_textarea';
-body.appendChild(inputBox);
+sendForm.appendChild(inputBox);
+body.appendChild(sendForm);
 
 const doc = {
   head, body,
@@ -89,7 +102,11 @@ const doc = {
   createElementNS: (_ns, t) => makeEl(t),
   createTextNode: (t) => ({ _text: String(t), textContent: String(t), children: [] }),
   getElementById: (id) => head.querySelector('#' + id) || body.querySelector('#' + id),
-  querySelector: (sel) => (sel === '#send_textarea' ? inputBox : null),
+  querySelector: (sel) => {
+    if (sel === '#send_form') return sendForm;
+    if (sel === '#send_textarea') return inputBox;
+    return body.querySelector(sel);
+  },
   addEventListener: (t, fn) => { (doc._h = doc._h || {}); (doc._h[t] = doc._h[t] || []).push(fn); },
   removeEventListener: (t, fn) => { if (doc._h && doc._h[t]) doc._h[t] = doc._h[t].filter((f) => f !== fn); },
 };
@@ -131,7 +148,7 @@ win.parent = win;
 let statData = {
   世界: { 日期: '2187-07-02', 时段: '黄昏', 时间: '18:30', 天气: '酸雨', 所在城市: '霓渊市', 当前区域: '下城九号街角', 治安态: '黑市活跃' },
   玩家: {
-    档案: { 姓名: '苏晚晴', 性别: '女', 出身: '街头义体客', 所属势力: '散人', 称号: '夜雨孤刃' },
+    档案: { 姓名: '苏晚晴', 性别: '', 出身: '街头义体客', 所属势力: '散人', 称号: '夜雨孤刃' },
     属性: { 力量: 160, 敏捷: 180, 内力: 150, 体质: 160, 精神: 170 },
     派生: { 战力值: 164, 境界: '初窥境', 最大生命: 520, 最大内力: 490, 最大精神: 550, 最大体力: 520 },
     状态: { 生命: 460, 内力: 420, 精神: 500, 体力: 480, 义体负荷: 0, 异常状态: ['轻伤'] },
@@ -179,17 +196,22 @@ globalThis.eventOn = (ev, fn) => {
 const mod = await import('../cards/cyberwuxia/index.js');
 const api = win.__CWX_SHELL__;
 
-test('挂载悬浮球与大面板，无侧滑抽屉，样式含桌面双拖拽与移动端固定居中规则', () => {
+test('挂载悬浮球、大面板与独立战斗栏，v9 样式无全局 :root 与页签红线', () => {
   assert.ok(api && doc.getElementById('cwx-root'));
   assert.ok(doc.getElementById('cwx-orb'));
   assert.ok(doc.getElementById('cwx-panel'));
-  const cssText = head.querySelector('#cwx-v8-style')?.textContent || '';
-  assert.ok(!cssText.includes('dmk-drawer'));
+  const dock = doc.getElementById('cwx-combat-dock');
+  assert.ok(dock, '必须挂载 #cwx-combat-dock');
+  assert.equal(dock.parentNode, body, '#cwx-combat-dock 应挂在 #send_form 之前（独立于 #cwx-root）');
+  assert.ok(body.children.indexOf(dock) < body.children.indexOf(sendForm));
+  const cssText = head.querySelector('#cwx-v9-style')?.textContent || '';
+  assert.ok(!/(?:^|\n)\s*:root\s*\{/.test(cssText), '严禁写全局 :root');
+  assert.ok(!cssText.includes('.cwx-tab.is-on::after'), '必须删除页签红色底横线');
+  assert.ok(cssText.includes('text-shadow:none !important'));
+  assert.ok(cssText.includes('Noto Sans SC'));
+  assert.ok(cssText.includes('translateY(4.4%)'));
   assert.ok(cssText.includes('@media (max-width:640px)'));
   assert.ok(cssText.includes('grid-template-columns:repeat(7,minmax(0,1fr))'));
-  assert.ok(cssText.includes('is-female'));
-  assert.ok(cssText.includes('scale(1.03) translateY(-1.5%)'));
-  assert.ok(!cssText.includes('-webkit-font-smoothing: antialiased'));
 });
 
 test('默认暗墨主题，可切换素纸并派发 mz-theme-change', () => {
@@ -203,7 +225,9 @@ test('默认暗墨主题，可切换素纸并派发 mz-theme-change', () => {
   api.设主题('ink');
 });
 
-test('展开后渲染 7 页签，01 玩家显示女侠客剪影路径与左竖空心境界 SVG', () => {
+test('无档案/空性别默认渲染女侠客剪影，展开后含 7 页签与 4 条信息带', () => {
+  assert.equal(mod.是女性角色(''), true);
+  assert.equal(mod.是女性角色('男'), false);
   api.开();
   const root = doc.getElementById('cwx-root');
   const tabs = root.querySelectorAll('.cwx-tab');
@@ -214,6 +238,26 @@ test('展开后渲染 7 页签，01 玩家显示女侠客剪影路径与左竖�
   assert.ok(sil.className.includes('is-female'));
   assert.ok(root.querySelector('.cwx-poster-realm-svg'));
   assert.ok(allText(root).includes('苏晚晴'));
+  assert.ok(allText(root).includes('外置装备速览'));
+});
+
+test('动态战斗快捷指令：区分纯武/义体与恶劣/常规天气，且不写死散热口', () => {
+  const pureSunny = mod.构建战斗快捷指令({
+    世界: { 天气: '晴' },
+    玩家: { 义体: { 神经: null, 躯干: null, 四肢: null, 感官: null }, 状态: { 义体负荷: 0 } },
+  });
+  assert.ok(pureSunny[0].text.includes('[战术·蓄势凝意]'));
+  assert.ok(!pureSunny[1].text.includes('散热口'));
+  assert.ok(pureSunny[2].text.includes('[战术·调息稳势]'));
+  assert.ok(!pureSunny[3].text.includes('酸雨'));
+
+  const cyberRain = mod.构建战斗快捷指令({
+    世界: { 天气: '酸雨' },
+    玩家: { 义体: { 四肢: '液压义臂' }, 状态: { 义体负荷: 55 } },
+  });
+  assert.ok(cyberRain[0].text.includes('[战术·义体超频]'));
+  assert.ok(cyberRain[2].text.includes('[战术·散热维护]'));
+  assert.ok(cyberRain[3].text.includes('酸雨掩护'));
 });
 
 test('03 据点页正确汇总每日预计收入（仅计正常且含收入，修缮中不计）', () => {
@@ -256,6 +300,38 @@ test('06 任务页暗流阶段 3 为「江湖新纪」且含 5 大动态事件',
   ['荒原变异潮', '天工秘研', '影杀契约', '古武遗迹', '锈钉城暴动'].forEach((k) => assert.ok(txt.includes(k)));
 });
 
+test('独立战斗栏显隐联动 + 赌命骰共享防 Swipe 锁定骰', () => {
+  const dock = doc.getElementById('cwx-combat-dock');
+  assert.equal(dock.getAttribute('data-combat'), '0');
+  statData.战斗.交战中 = true;
+  statData.战斗.敌方简报 = '测试敌手';
+  statData.玩家.义体.感官 = '二手义眼';
+  statData.玩家.状态.义体负荷 = 40;
+  api.refresh();
+  assert.equal(dock.getAttribute('data-combat'), '1');
+  assert.ok(allText(dock).includes('测试敌手'));
+
+  const dieBtn = dock.querySelector('[data-open-die="1"]');
+  assert.ok(dieBtn);
+  dieBtn.click();
+  const rAuto = mod.执行本轮暗骰判定();
+  const rollBtn = dock.querySelectorAll('.cwx-dc-btn').find((b) => b.textContent === '立即掷骰');
+  assert.ok(rollBtn);
+  rollBtn.click();
+  assert.ok(allText(dock).includes(String(rAuto.roll)), '赌命骰须与自动暗骰共享同一颗锁定骰');
+  const sendBtn = dock.querySelectorAll('.cwx-dc-btn').find((b) => b.textContent === '写入输入框');
+  inputBox.value = '';
+  sendBtn.click();
+  assert.ok(inputBox.value.includes(`D100=${rAuto.roll}`));
+
+  statData.战斗.交战中 = false;
+  statData.玩家.义体.感官 = null;
+  statData.玩家.状态.义体负荷 = 0;
+  api.refresh();
+  assert.equal(dock.getAttribute('data-combat'), '0');
+  mod.撤注入();
+});
+
 test('单值暗骰默认开启：日常零注入，交战时锁定 D100 且同楼层防 Swipe 重洗', () => {
   assert.equal(mod.暗骰已开(), true);
   const r0 = mod.执行本轮暗骰判定();
@@ -272,7 +348,6 @@ test('单值暗骰默认开启：日常零注入，交战时锁定 D100 且同�
   assert.equal(r2.reused, true);
   assert.equal(r2.roll, r1.roll, '同一用户楼层 Swipe 不得重洗骰子');
 
-  // 新用户楼层应重掷
   ctxObj.chat.push({ is_user: false, mes: 'reply' }, { is_user: true, mes: 'next turn' });
   const r3 = mod.执行本轮暗骰判定();
   assert.equal(r3.reused, false);
@@ -287,16 +362,23 @@ test('脱敏 JSON 备份剔除敏感键且保留 stat_data', () => {
   assert.equal(bk.stat_data.玩家.档案.姓名, '苏晚晴');
 });
 
-test('双层生命周期：CHAT_CHANGED 隐藏恢复 + pagehide 销毁清理', () => {
+test('双层生命周期：CHAT_CHANGED 同步隐藏面板与战斗栏 + pagehide 销毁清理', () => {
   const root = doc.getElementById('cwx-root');
+  const dock = doc.getElementById('cwx-combat-dock');
+  statData.战斗.交战中 = true;
+  api.refresh();
+  assert.equal(dock.getAttribute('data-combat'), '1');
   ctxObj.characterId = 1;
   (stEvents.chat_changed || []).slice().forEach((fn) => fn());
   assert.equal(root.style.display, 'none');
+  assert.equal(dock.getAttribute('data-combat'), '0');
   ctxObj.characterId = 0;
   (stEvents.chat_changed || []).slice().forEach((fn) => fn());
   assert.equal(root.style.display, '');
+  assert.equal(dock.getAttribute('data-combat'), '1');
   api.销毁();
   assert.equal(doc.getElementById('cwx-root'), null);
+  assert.equal(doc.getElementById('cwx-combat-dock'), null);
   assert.equal(win.__CWX_SHELL__, undefined);
 });
 
