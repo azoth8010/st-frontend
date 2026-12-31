@@ -1095,6 +1095,75 @@ ok('销毁沉浸模式后解绑全部消息事件',
       !!setupFb && setupFb.localVersion === '1.1.0' && setupFb.localSha === oldSetupSha.slice(0, 7) &&
       setupFb.localSource === 'idb-cached' && setupFb.status === 'update' && setupFb.remoteVersion === '1.2.1',
       { setupFb });
+
+    /* 回归：manifest 顶层 version/builtAt 被他卡抬高时，优先采用 artifacts.manfan 自身字段；旧格式回退顶层 */
+    const origFetch6 = win.fetch;
+    const origVers6 = win.__DMK_VERSIONS__;
+    const mfLocalSha = 'c'.repeat(64);
+    const mfOldSha = 'd'.repeat(64);
+    const mfNewSha = 'e'.repeat(64);
+    win.__DMK_VERSIONS__ = {
+      'azoth8010/st-frontend': { version: '1.3.2', sha256: mfLocalSha, source: 'pin' },
+    };
+    win.fetch = async (url) => {
+      const u = String(url);
+      if (u.includes('azoth8010/st-frontend') && u.includes('manifest.json')) {
+        if (u.includes('testingcf.jsdelivr.net')) {
+          return {
+            ok: true,
+            json: async () => ({
+              schema: 1,
+              repo: 'azoth8010/st-frontend',
+              version: '9.9.9',
+              builtAt: 999999,
+              artifacts: {
+                manfan: { file: 'dist/manfan.bundle.js', version: '1.3.3', bytes: 100, sha256: mfNewSha, builtAt: 2000 },
+              },
+            }),
+          };
+        }
+        if (u.includes('cdn.jsdelivr.net')) {
+          return {
+            ok: true,
+            json: async () => ({
+              schema: 1,
+              repo: 'azoth8010/st-frontend',
+              version: '1.3.0',
+              builtAt: 1000,
+              artifacts: {
+                manfan: { file: 'dist/manfan.bundle.js', bytes: 100, sha256: mfOldSha },
+              },
+            }),
+          };
+        }
+        if (u.includes('azoth8010/st-setup') && u.includes('manifest.json')) {
+          return {
+            ok: true,
+            json: async () => ({
+              schema: 1,
+              repo: 'azoth8010/st-setup',
+              version: '1.2.4',
+              builtAt: 1500,
+              artifacts: {
+                manfan: { file: 'dist/manfan.bundle.js', bytes: 100, sha256: mfOldSha },
+              },
+            }),
+          };
+        }
+      }
+      return { ok: false, status: 404 };
+    };
+    const arModPerCard = await import(pathToFileURL(path.join(TMP, 'apps', '_shared', 'asset-resilience.mjs')).href + '?percard=1');
+    const updPerCard = await arModPerCard.检查远端更新(win);
+    const sfPerCard = updPerCard.items.find((x) => x.repo === 'azoth8010/st-frontend');
+    const distMf = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist', 'manifest.json'), 'utf8'));
+    win.fetch = origFetch6;
+    win.__DMK_VERSIONS__ = origVers6;
+    ok('检查远端更新优先采用 artifacts.manfan 的独立 version/builtAt 且兼容旧顶层结构',
+      !!sfPerCard && sfPerCard.remoteVersion === '1.3.3' && sfPerCard.remoteBuiltAt === 2000 && sfPerCard.remoteSha === mfNewSha.slice(0, 7) &&
+      !!distMf.artifacts.manfan.version && distMf.artifacts.manfan.builtAt > 0 &&
+      !!distMf.artifacts.cyberwuxia.version && distMf.artifacts.cyberwuxia.builtAt > 0,
+      { sfPerCard, manfan: distMf.artifacts.manfan, cyberwuxia: distMf.artifacts.cyberwuxia });
   }
   const origIDB = win.indexedDB;
   const fakeBlob = new Blob(['webp']);

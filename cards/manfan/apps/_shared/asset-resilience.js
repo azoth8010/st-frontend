@@ -682,10 +682,10 @@ async function 拉取清单(repo, win) {
       if (json && json.schema === 1 && json.repo === repo && art && /^[0-9a-f]{64}$/i.test(String(art.sha256 || ''))) {
         return {
           idx,
-          version: String(json.version || ''),
+          version: String(art.version || json.version || ''),
           sha256: String(art.sha256).toLowerCase(),
           bytes: Number(art.bytes) || 0,
-          builtAt: Number(json.builtAt) || 0,
+          builtAt: Number(art.builtAt || json.builtAt) || 0,
           file: String(art.file || 'dist/manfan.bundle.js'),
           hostObj: h,
           host: h.prefix,

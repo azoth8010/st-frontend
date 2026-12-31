@@ -44,12 +44,24 @@ st-frontend/
 ## 构建与测试
 
 ```bash
-npm run build            # 生成 dist/manfan.bundle.js 与 dist/manifest.json
-npm test                 # 运行 node test/smoke-shell.mjs
+npm run build                    # 全量构建所有卡片并更新 dist/manifest.json
+npm run build -- --card <slug>   # 仅构建指定卡片，保留他卡产物与 builtAt（如 --card manfan）
+npm test                         # 跑全仓所有卡片的离线冒烟测试
 node --check dist/manfan.bundle.js
 ```
 
+每张卡的版本号独立维护在 `cards/<slug>/version.json`，产物元信息（`version`、`bytes`、`sha256`、`builtAt`）独立记录在 `dist/manifest.json` 的 `artifacts.<slug>` 下；顶层 `version` 与 `builtAt` 镜像 `manfan` 以兼容已发老卡。
 无本地 `node_modules` 时，`scripts/build.mjs` 会自动回退读取工作区共享目录 `D:/ST-Workspace/.test-deps/dmk-test` 中的 `esbuild`。
+
+## 多卡协作与防串台规范
+
+- **目录硬隔离**：单卡开发只改 `cards/<slug>/`（含 `cards/<slug>/version.json`）；改动共享脚本或 `scripts/build.mjs` 前须评估影响面并执行全量 `npm run build`。
+- **按卡构建与发版 Tag**：平时改单卡用 `npm run build -- --card <slug>`，新发版 Tag 统一使用 **`<slug>-vX.Y.Z`**（如 `manfan-v1.3.3`、`cyberwuxia-v0.1.0`）。
+- **推前门禁**：推送前先 `git pull --rebase` → 跑完**全仓** `npm test` → 核对未改卡片 `dist/<other>.bundle.js` 的 SHA-256 逐字节未变。
+- **运行时隔离与清理（防幽灵球 / 样式串台）**：
+  - `localStorage` 前缀、IndexedDB 库名/键名、`window.__*__` 全局挂载、DOM ID、自定义事件名与 CSS 作用域必须按卡独立（禁止向全局 `:root` 写主题变量）。
+  - 所有挂到宿主 `document.body` / `head` 的浮层、`<style>`、音频和监听，必须同时绑定 **`CHAT_CHANGED`**（按角色键隐藏/暂停，兼容单页切卡）与 **`pagehide`/`unload`**（原子销毁清理）。
+- **卡侧历史锁定**：卡侧 `build.py` 支持 `ST_COMMIT_*` 环境变量强钉历史已推送 commit SHA，并自动从该提交读取配套 `manifest.json` 验签。
 
 ## 资源与引用
 
